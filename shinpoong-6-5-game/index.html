@@ -191,6 +191,18 @@
 
     let gamesUnsub = null;
     let footerUnsub = null;
+    let serverConfirmed = false;
+    let connectTimer = null;
+
+    // 서버가 저장을 확인해 줄 때까지 기다림. 너무 오래 걸리면 실패로 봄
+    function saveToServer(promise) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(
+          "서버에 저장되지 않았어요. 이 기기에서만 보이고 다른 기기에는 안 보입니다. Firestore 데이터베이스가 만들어져 있는지 확인해 주세요."
+        )), 15000))
+      ]);
+    }
     function subscribeGames() {
       if (footerUnsub) footerUnsub();
       footerUnsub = onSnapshot(doc(db, "settings", "footer"), (snap) => {
@@ -200,8 +212,17 @@
         console.warn("하단 링크 로드 참고:", error);
       });
       if (gamesUnsub) gamesUnsub();
-      gamesUnsub = onSnapshot(collection(db, "games"), (snapshot) => {
-        setBadge("실시간 연결됨", true);
+      if (!serverConfirmed) setBadge("서버 연결 중...", false);
+      clearTimeout(connectTimer);
+      connectTimer = setTimeout(() => {
+        if (!serverConfirmed) setBadge("서버 연결 실패 (이 기기에만 보임)", false);
+      }, 12000);
+      gamesUnsub = onSnapshot(collection(db, "games"), { includeMetadataChanges: true }, (snapshot) => {
+        if (!snapshot.metadata.fromCache) {
+          serverConfirmed = true;
+          clearTimeout(connectTimer);
+          setBadge(snapshot.metadata.hasPendingWrites ? "서버에 저장 중..." : "실시간 연결됨", true);
+        }
         games = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
         games.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         if (!selectedGameId && games.length > 0) {
@@ -434,7 +455,12 @@
         document.getElementById("btnEditCurrent").onclick = () => openEditor(game);
         document.getElementById("btnDeleteCurrent").onclick = async () => {
           if (!confirm(`'${game.title}' 게임을 삭제하시겠습니까?`)) return;
-          await deleteDoc(doc(db, "games", game.id));
+          try {
+            await saveToServer(deleteDoc(doc(db, "games", game.id)));
+          } catch (e) {
+            alert("삭제 실패: " + e.message);
+            return;
+          }
           selectedGameId = null;
         };
       }
@@ -500,7 +526,7 @@
             cleaned.push({ label, url });
           }
           try {
-            await setDoc(doc(db, "settings", "footer"), { links: cleaned, updatedAt: Date.now() });
+            await saveToServer(setDoc(doc(db, "settings", "footer"), { links: cleaned, updatedAt: Date.now() }));
             footerLinks = cleaned;
             editingFooter = null;
             renderFooter();
@@ -694,7 +720,7 @@
         saveBtn.disabled = true;
 
         try {
-          await setDoc(doc(db, "games", editingGame.id), editingGame);
+          await saveToServer(setDoc(doc(db, "games", editingGame.id), editingGame));
           selectedGameId = editingGame.id;
           editingGame = null;
           renderSidebar();
@@ -815,7 +841,7 @@
         updateAdminUi(true);
         if (legacyPassword !== null) {
           try {
-            await setDoc(doc(db, "settings", "admin"), { passwordHash: hash });
+            await saveToServer(setDoc(doc(db, "settings", "admin"), { passwordHash: hash }));
             adminPasswordHash = hash;
             legacyPassword = null;
           } catch (e) {
@@ -841,7 +867,7 @@
       if (nextPw && nextPw.trim()) {
         const hash = await sha256(nextPw.trim());
         try {
-          await setDoc(doc(db, "settings", "admin"), { passwordHash: hash });
+          await saveToServer(setDoc(doc(db, "settings", "admin"), { passwordHash: hash }));
           adminPasswordHash = hash;
           legacyPassword = null;
           alert("비밀번호가 변경되었습니다.");
