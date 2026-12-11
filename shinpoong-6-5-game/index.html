@@ -232,7 +232,8 @@
         if (!editingGame) renderView();
       }, (error) => {
         console.error("Firestore Error:", error);
-        setBadge("DB 규칙 확인 필요", false);
+        clearTimeout(connectTimer);
+        setBadge(error && error.code === "permission-denied" ? "DB 규칙 확인 필요 (권한 없음)" : "DB 오류: " + ((error && error.code) || "알 수 없음"), false);
       });
     }
 
