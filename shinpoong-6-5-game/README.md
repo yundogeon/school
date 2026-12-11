@@ -1,8 +1,7 @@
 # Game Archive
 
-로그인 없이 누구나 게임을 할 수 있는 게임 아카이브 사이트입니다.
+교실에서 쓰는 게임 아카이브입니다. 누구나 로그인 없이 게임을 할 수 있어요.
 
 - 게임 목록은 Firebase Firestore(`games` 컬렉션)에서 실시간으로 불러옵니다.
-- 관리자는 Firebase 이메일/비밀번호 로그인으로 들어갑니다. 비밀번호는 코드에 없습니다.
-- `firestore.rules`를 Firebase 콘솔의 Firestore 규칙에 붙여넣고, 관리자 UID를 채워야 합니다.
-- Firebase 설정값(apiKey 등)은 화면 코드에 보이는 게 정상이며, 데이터는 Firestore 규칙이 지킵니다.
+- 관리자 모드는 비밀번호로 들어갑니다. 비밀번호는 원문 대신 SHA-256 해시로만 저장·비교합니다(`settings/admin`의 `passwordHash`).
+- 오른쪽 위 버튼으로 다크 모드를 켜고 끌 수 있습니다.

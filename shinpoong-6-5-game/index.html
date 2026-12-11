@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Game Archive</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("theme");
+        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap');
@@ -19,6 +28,32 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #d3d1cb; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #aeaca6; }
+
+    /* 다크 모드 */
+    html.dark { color-scheme: dark; }
+    html.dark body { background-color: #191919; color: #e6e6e4; }
+    html.dark .bg-white { background-color: #191919; }
+    html.dark .bg-white\/90 { background-color: rgba(25, 25, 25, 0.9); }
+    html.dark .bg-\[\#fbfbfa\] { background-color: #202020; }
+    html.dark .bg-\[\#efefed\], html.dark .bg-\[\#f1f1ef\] { background-color: #2c2c2c; }
+    html.dark .bg-\[\#f7f6f3\] { background-color: #252525; }
+    html.dark .hover\:bg-\[\#f7f6f3\]:hover, html.dark .hover\:bg-\[\#f1f1ef\]:hover, html.dark .hover\:bg-\[\#e5e5e2\]:hover { background-color: #333333; }
+    html.dark .text-\[\#37352f\] { color: #e6e6e4; }
+    html.dark .text-\[\#787774\] { color: #a3a29f; }
+    html.dark .text-\[\#9b9a97\] { color: #85837f; }
+    html.dark .text-\[\#5f5e5b\] { color: #c4c3c0; }
+    html.dark .hover\:text-\[\#37352f\]:hover { color: #ffffff; }
+    html.dark .border-\[\#ecebe9\], html.dark .border-\[\#e0dfdc\] { border-color: #343434; }
+    html.dark .focus\:border-\[\#37352f\]:focus { border-color: #a3a29f; }
+    html.dark .bg-\[\#37352f\] { background-color: #e6e6e4; color: #191919; }
+    html.dark .hover\:bg-\[\#2f2d28\]:hover { background-color: #ffffff; }
+    html.dark .bg-\[\#fdebec\] { background-color: #3b2425; }
+    html.dark .hover\:bg-\[\#fdebec\]:hover, html.dark .hover\:bg-\[\#fbd9db\]:hover { background-color: #4b2b2d; }
+    html.dark .border-\[\#fbd9db\] { border-color: #5a3134; }
+    html.dark .bg-\[\#e7f3ef\] { background-color: #1e3832; }
+    html.dark .text-\[\#0f7b6c\] { color: #5fd3bf; }
+    html.dark input, html.dark textarea { background-color: #191919; color: #e6e6e4; }
+    html.dark ::-webkit-scrollbar-thumb { background: #3f3f3f; }
   </style>
 </head>
 <body class="antialiased selection:bg-[#2eaadc]/20">
@@ -61,9 +96,12 @@
       <!-- 상단 바 -->
       <header class="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-[#ecebe9] px-6 py-3 flex items-center justify-between">
         <div id="breadcrumb" class="text-xs text-[#787774] truncate">아카이브 / 홈</div>
+        <div class="flex items-center gap-2">
+        <button id="btnTheme" type="button" class="text-xs px-2.5 py-1 rounded border border-[#e0dfdc] hover:bg-[#f7f6f3] text-[#37352f]">다크 모드</button>
         <div id="adminControls" class="hidden flex items-center gap-2">
-          <button id="btnChangePw" class="text-xs px-2.5 py-1 rounded border border-[#e0dfdc] hover:bg-[#f7f6f3] text-[#37352f]">비밀번호 재설정 메일</button>
-          <button id="btnLogoutAdmin" class="text-xs px-2.5 py-1 rounded bg-[#fdebec] text-[#eb5757] hover:bg-[#fbd9db]">로그아웃</button>
+          <button id="btnChangePw" class="text-xs px-2.5 py-1 rounded border border-[#e0dfdc] hover:bg-[#f7f6f3] text-[#37352f]">비밀번호 변경</button>
+          <button id="btnLogoutAdmin" class="text-xs px-2.5 py-1 rounded bg-[#fdebec] text-[#eb5757] hover:bg-[#fbd9db]">관리자 잠금</button>
+        </div>
         </div>
       </header>
 
@@ -79,10 +117,9 @@
   <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-lg max-w-sm w-full p-6 notion-shadow">
       <h3 class="text-base font-bold text-[#37352f] mb-1">관리자 모드 인증</h3>
-      <p class="text-xs text-[#787774] mb-4">게임을 추가하거나 수정하려면 관리자 계정으로 로그인하세요.</p>
-      <input type="email" id="adminEmailInput" placeholder="관리자 이메일" autocomplete="username" class="w-full px-3 py-2 text-sm border border-[#e0dfdc] rounded focus:outline-none focus:border-[#37352f] mb-2" />
-      <input type="password" id="adminPwInput" placeholder="비밀번호" autocomplete="current-password" class="w-full px-3 py-2 text-sm border border-[#e0dfdc] rounded focus:outline-none focus:border-[#37352f] mb-3" />
-      <p id="authErrorMsg" class="hidden text-xs text-[#eb5757] mb-3">이메일 또는 비밀번호가 맞지 않습니다.</p>
+      <p class="text-xs text-[#787774] mb-4">게임을 추가하거나 수정하려면 관리자 비밀번호를 입력하세요.</p>
+      <input type="password" id="adminPwInput" placeholder="비밀번호 입력" class="w-full px-3 py-2 text-sm border border-[#e0dfdc] rounded focus:outline-none focus:border-[#37352f] mb-3" />
+      <p id="authErrorMsg" class="hidden text-xs text-[#eb5757] mb-3">비밀번호가 일치하지 않습니다.</p>
       <div class="flex justify-end gap-2">
         <button id="btnCancelAuth" class="px-3 py-1.5 text-xs text-[#787774] hover:bg-[#f7f6f3] rounded">취소</button>
         <button id="btnConfirmAuth" class="px-4 py-1.5 text-xs bg-[#37352f] text-white font-medium rounded hover:bg-[#2f2d28]">확인</button>
@@ -102,8 +139,8 @@
   <!-- Firebase SDK (v11 Modular) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
     // 사용자 Firebase 프로젝트 설정 (school-game-1ef21)
     const firebaseConfig = {
@@ -124,6 +161,9 @@
     let games = [];
     let selectedGameId = null;
     let isAdmin = false;
+    // 비밀번호는 원문이 아니라 SHA-256 해시로만 다룸
+    let adminPasswordHash = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
+    let legacyPassword = null; // 예전 방식(원문)으로 저장된 비밀번호가 있으면 첫 로그인 때 해시로 바꿈
     let editingGame = null;
 
     // DOM 요소
@@ -138,28 +178,48 @@
     const adminControls = document.getElementById("adminControls");
     const breadcrumb = document.getElementById("breadcrumb");
 
-    // 1. 로그인 없이 누구나 게임 목록을 실시간으로 읽음 (읽기 권한은 Firestore 규칙에서 공개)
-    const gamesRef = collection(db, "games");
-    onSnapshot(gamesRef, (snapshot) => {
-      dbStatusBadge.textContent = "실시간 연결됨";
-      dbStatusBadge.className = "text-[11px] px-2 py-0.5 rounded bg-[#e7f3ef] text-[#0f7b6c]";
-      games = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-      games.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-      if (!selectedGameId && games.length > 0) {
-        selectedGameId = games[0].id;
-      }
-      renderSidebar();
-      if (!editingGame) renderView();
-    }, (error) => {
-      console.error("Firestore Error:", error);
-      dbStatusBadge.textContent = "DB 규칙 확인 필요";
+    // 1. 익명 인증 후 Firestore 실시간 동기화
+    signInAnonymously(auth).catch((err) => {
+      console.error("Auth Error:", err);
+      dbStatusBadge.textContent = "인증 오류";
       dbStatusBadge.className = "text-[11px] px-2 py-0.5 rounded bg-[#fdebec] text-[#eb5757]";
     });
 
-    // 2. 관리자 로그인 상태 (Firebase 이메일/비밀번호 로그인). 실제 쓰기 권한은 Firestore 규칙이 관리자 UID로만 허용
-    onAuthStateChanged(auth, (user) => {
-      const signedIn = !!(user && !user.isAnonymous);
-      if (signedIn !== isAdmin) updateAdminUi(signedIn);
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) return;
+      dbStatusBadge.textContent = "실시간 연결됨";
+      dbStatusBadge.className = "text-[11px] px-2 py-0.5 rounded bg-[#e7f3ef] text-[#0f7b6c]";
+
+      // 관리자 비밀번호 로드
+      try {
+        const configSnap = await getDoc(doc(db, "settings", "admin"));
+        if (configSnap.exists()) {
+          const data = configSnap.data();
+          if (data.passwordHash) {
+            adminPasswordHash = data.passwordHash;
+          } else if (data.password) {
+            legacyPassword = data.password;
+          }
+        }
+      } catch (e) {
+        console.warn("설정 로드 참고:", e);
+      }
+
+      // 게임 목록 실시간 구독
+      const gamesRef = collection(db, "games");
+      onSnapshot(gamesRef, (snapshot) => {
+        games = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        games.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        if (!selectedGameId && games.length > 0) {
+          selectedGameId = games[0].id;
+        }
+        renderSidebar();
+        if (!editingGame) renderView();
+      }, (error) => {
+        console.error("Firestore Error:", error);
+        dbStatusBadge.textContent = "DB 규칙 확인 필요";
+        dbStatusBadge.className = "text-[11px] px-2 py-0.5 rounded bg-[#fdebec] text-[#eb5757]";
+      });
     });
 
     // 사이드바 렌더링
@@ -574,14 +634,10 @@
     // 모드 전환 및 인증 처리
     modeAdminBtn.onclick = () => {
       if (isAdmin) return;
-      if (auth.currentUser && !auth.currentUser.isAnonymous) {
-        updateAdminUi(true);
-        return;
-      }
       document.getElementById("adminPwInput").value = "";
       document.getElementById("authErrorMsg").classList.add("hidden");
       document.getElementById("authModal").classList.remove("hidden");
-      document.getElementById("adminEmailInput").focus();
+      document.getElementById("adminPwInput").focus();
     };
 
     modeViewBtn.onclick = () => {
@@ -594,22 +650,24 @@
     };
 
     document.getElementById("btnConfirmAuth").onclick = async () => {
-      const email = document.getElementById("adminEmailInput").value.trim();
-      const pw = document.getElementById("adminPwInput").value;
-      const errEl = document.getElementById("authErrorMsg");
-      errEl.classList.add("hidden");
-      if (!email || !pw) {
-        errEl.classList.remove("hidden");
-        return;
-      }
-      try {
-        await signInWithEmailAndPassword(auth, email, pw);
+      const val = document.getElementById("adminPwInput").value;
+      const hash = await sha256(val);
+      const ok = legacyPassword !== null ? val === legacyPassword : hash === adminPasswordHash;
+      if (ok) {
         document.getElementById("adminPwInput").value = "";
         document.getElementById("authModal").classList.add("hidden");
         updateAdminUi(true);
-      } catch (err) {
-        console.warn("로그인 실패:", err.code);
-        errEl.classList.remove("hidden");
+        if (legacyPassword !== null) {
+          try {
+            await setDoc(doc(db, "settings", "admin"), { passwordHash: hash });
+            adminPasswordHash = hash;
+            legacyPassword = null;
+          } catch (e) {
+            console.warn("비밀번호 저장 방식 변경 실패:", e);
+          }
+        }
+      } else {
+        document.getElementById("authErrorMsg").classList.remove("hidden");
       }
     };
 
@@ -617,21 +675,23 @@
       if (e.key === "Enter") document.getElementById("btnConfirmAuth").click();
     };
 
-    document.getElementById("btnLogoutAdmin").onclick = async () => {
+    document.getElementById("btnLogoutAdmin").onclick = () => {
       editingGame = null;
-      await signOut(auth);
       updateAdminUi(false);
     };
 
     document.getElementById("btnChangePw").onclick = async () => {
-      const email = auth.currentUser && auth.currentUser.email;
-      if (!email) return;
-      if (!confirm(`${email} 주소로 비밀번호 재설정 메일을 보낼까요?`)) return;
-      try {
-        await sendPasswordResetEmail(auth, email);
-        alert("재설정 메일을 보냈습니다. 메일함을 확인하세요.");
-      } catch (err) {
-        alert("메일 전송 실패: " + err.message);
+      const nextPw = prompt("새 관리자 비밀번호를 입력하세요:");
+      if (nextPw && nextPw.trim()) {
+        const hash = await sha256(nextPw.trim());
+        try {
+          await setDoc(doc(db, "settings", "admin"), { passwordHash: hash });
+          adminPasswordHash = hash;
+          legacyPassword = null;
+          alert("비밀번호가 변경되었습니다.");
+        } catch (e) {
+          alert("비밀번호 변경 실패: " + e.message);
+        }
       }
     };
 
@@ -663,7 +723,24 @@
       if (e.key === "Escape") document.getElementById("btnCloseFullscreen").click();
     });
 
+    // 다크 모드 전환
+    const btnTheme = document.getElementById("btnTheme");
+    function syncThemeButton() {
+      btnTheme.textContent = document.documentElement.classList.contains("dark") ? "라이트 모드" : "다크 모드";
+    }
+    btnTheme.onclick = () => {
+      const dark = document.documentElement.classList.toggle("dark");
+      try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+      syncThemeButton();
+    };
+    syncThemeButton();
+
     // 유틸리티 함수
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
