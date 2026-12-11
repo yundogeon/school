@@ -178,36 +178,19 @@
     const adminControls = document.getElementById("adminControls");
     const breadcrumb = document.getElementById("breadcrumb");
 
-    // 1. 익명 인증 후 Firestore 실시간 동기화
-    signInAnonymously(auth).catch((err) => {
-      console.error("Auth Error:", err);
-      dbStatusBadge.textContent = "인증 오류";
-      dbStatusBadge.className = "text-[11px] px-2 py-0.5 rounded bg-[#fdebec] text-[#eb5757]";
-    });
+    // 1. 게임 목록은 로그인 없이 바로 실시간으로 불러옴
+    function setBadge(text, ok) {
+      dbStatusBadge.textContent = text;
+      dbStatusBadge.className = ok
+        ? "text-[11px] px-2 py-0.5 rounded bg-[#e7f3ef] text-[#0f7b6c]"
+        : "text-[11px] px-2 py-0.5 rounded bg-[#fdebec] text-[#eb5757]";
+    }
 
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) return;
-      dbStatusBadge.textContent = "실시간 연결됨";
-      dbStatusBadge.className = "text-[11px] px-2 py-0.5 rounded bg-[#e7f3ef] text-[#0f7b6c]";
-
-      // 관리자 비밀번호 로드
-      try {
-        const configSnap = await getDoc(doc(db, "settings", "admin"));
-        if (configSnap.exists()) {
-          const data = configSnap.data();
-          if (data.passwordHash) {
-            adminPasswordHash = data.passwordHash;
-          } else if (data.password) {
-            legacyPassword = data.password;
-          }
-        }
-      } catch (e) {
-        console.warn("설정 로드 참고:", e);
-      }
-
-      // 게임 목록 실시간 구독
-      const gamesRef = collection(db, "games");
-      onSnapshot(gamesRef, (snapshot) => {
+    let gamesUnsub = null;
+    function subscribeGames() {
+      if (gamesUnsub) gamesUnsub();
+      gamesUnsub = onSnapshot(collection(db, "games"), (snapshot) => {
+        setBadge("실시간 연결됨", true);
         games = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
         games.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         if (!selectedGameId && games.length > 0) {
@@ -217,9 +200,41 @@
         if (!editingGame) renderView();
       }, (error) => {
         console.error("Firestore Error:", error);
-        dbStatusBadge.textContent = "DB 규칙 확인 필요";
-        dbStatusBadge.className = "text-[11px] px-2 py-0.5 rounded bg-[#fdebec] text-[#eb5757]";
+        setBadge("DB 규칙 확인 필요", false);
       });
+    }
+
+    async function loadAdminSettings() {
+      try {
+        const configSnap = await getDoc(doc(db, "settings", "admin"));
+        if (configSnap.exists()) {
+          const data = configSnap.data();
+          if (data.passwordHash) {
+            adminPasswordHash = data.passwordHash;
+            legacyPassword = null;
+          } else if (data.password) {
+            legacyPassword = data.password;
+          }
+        }
+      } catch (e) {
+        console.warn("설정 로드 참고:", e);
+      }
+    }
+
+    subscribeGames();
+    loadAdminSettings();
+
+    // 익명 인증은 되면 쓰고, 안 돼도 목록 보기에는 영향 없음
+    let triedWithAuth = false;
+    onAuthStateChanged(auth, (user) => {
+      if (user && !triedWithAuth) {
+        triedWithAuth = true;
+        subscribeGames();
+        loadAdminSettings();
+      }
+    });
+    signInAnonymously(auth).catch((err) => {
+      console.warn("익명 인증 없이 계속:", err.code);
     });
 
     // 사이드바 렌더링
