@@ -502,7 +502,17 @@ const db = getFirestore(initializeApp({ apiKey: "AIzaSyCfHxbewzeCgItrSdo39c1iN7Q
 const home = () => location.replace(location.pathname.replace(/v\/\d+\/[^/]*$/, "") + location.hash);
 onSnapshot(doc(db, "settings", "rollback"), (s) => { const p = s.exists() ? (Number(s.data().build) || 0) : 0; if (!view && p !== MY) home(); }, () => {});
 let base = null;
-onSnapshot(doc(db, "settings", "reload"), (s) => { const at = s.exists() ? (Number(s.data().at) || 0) : 0; if (base === null) { base = at; return; } if (at > base) { base = at; setTimeout(() => location.reload(), 3000); } }, () => {});
+let rt = null;
+onSnapshot(doc(db, "settings", "reload"), (s) => {
+  const d = s.exists() ? s.data() : {}; const at = Number(d.at) || 0; const fire = Number(d.fireAt) || at; const first = base === null;
+  if (d.cancelled) { clearTimeout(rt); if (first) base = at; return; }
+  let wait = null;
+  if (first) { base = at; if (fire > Date.now() + 1000) wait = fire - Date.now(); }
+  else if (at > base) { base = at; wait = d.mode === "time" ? fire - Date.now() : fire - at; }
+  if (wait === null) return;
+  if (view ? d.supers === false : d.students === false) return;
+  clearTimeout(rt); rt = setTimeout(() => location.reload(), Math.max(0, wait) + Math.floor(Math.random() * 1500));
+}, () => {});
 if (view) { const b = document.createElement("div"); b.textContent = "이전 버전 (코드 " + MY + ") 보기 중 · 학생 화면은 바뀌지 않았어요"; b.style.cssText = "position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99999;background:#d9730d;color:#fff;padding:6px 12px;border-radius:8px;font:13px system-ui,sans-serif;pointer-events:none;"; document.body.appendChild(b); }
 </script>
 </body>
