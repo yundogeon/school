@@ -1301,6 +1301,12 @@
         @media (pointer: coarse) { .sb-btn { min-height: 36px; } .sb-seg button { min-height: 40px; } #sb-skills .skill-btn { min-height: 56px; } }
         .mp-net { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ap-ter); }
         .mp-net-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ap-green); flex: none; }
+        /* 영토 창: 막사와 부두 */
+        #tower-panel .tp-note { font-size: 12px; font-weight: 700; line-height: 1.45; color: rgba(235,235,245,.86); background: rgba(10,132,255,.16); padding: 8px 10px; border-radius: 10px; }
+        #tower-panel .upgrade-btn.tp-dark { background: #3a3a3c; color: #fff; }
+        #tower-panel .upgrade-btn.tp-blue { background: #0a84ff; color: #fff; }
+        #tower-panel .upgrade-btn.hidden { display: none; }
+        #tower-panel .upgrade-btn:disabled { opacity: .45; }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
@@ -1358,7 +1364,7 @@
     <div id="bottom-hud">
         <div id="unit-roster-bar" title="Shift+드래그(올가미)로 다수 영토 일괄 선택 | Ctrl+U: 전체 기지 강화 | 우클릭: 동맹">
             <div class="roster-item"><span>병사</span><span class="roster-count" id="roster-infantry">0</span></div>
-            <div class="roster-item"><span>특수부대</span><span class="roster-count" id="roster-specops" style="color:#38bdf8;">0</span></div>
+            <div class="roster-item"><span>특수부대 막사</span><span class="roster-count" id="roster-specops" style="color:#38bdf8;">0</span></div>
             <div class="roster-item" style="color:#94a3b8; font-size:11px;">| Shift+드래그: 올가미 · Ctrl+U: 일괄강화 · 우클릭: 동맹</div>
         </div>
         <div class="skills-row">
@@ -1367,7 +1373,7 @@
                 <span class="skill-title">총동원령 [1]</span>
                 <span class="skill-cost">30G</span>
             </button>
-            <button class="skill-btn" id="skill-specops" title="[2] 특수부대 1명 투입: 동맹국 포함 원하는 1곳 정밀 타격">
+            <button class="skill-btn" id="skill-specops" style="display:none" title="[2] 특수부대 1명 투입: 동맹국 포함 원하는 1곳 정밀 타격">
                 <span class="skill-ic"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>
                 <span class="skill-title">특수부대 [2]</span>
                 <span class="skill-cost">정밀 1점</span>
@@ -1425,11 +1431,11 @@
         <div id="tower-stats-text" style="font-size:12px; font-weight:800; color:#475569;">
             레벨 Lv.1/5 · 병력 20/150
         </div>
-        <div style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:6px 8px; border-radius:10px;">
-            특수부대: <span id="tower-specops-text">0/3 (훈련 0% · 매우 느림)</span>
-        </div>
-        <button class="upgrade-btn" id="btn-convert-specops" style="background:linear-gradient(180deg,#1e293b,#0f172a); color:#38bdf8;">특수부대 기지 전환 (병력 10,000 필요)</button>
-        <button class="upgrade-btn" id="btn-launch-specops" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#fff;">이 기지 특수부대 출격</button>
+        <div class="tp-note">특수부대 막사: <span id="tower-specops-text">병력 1,000이 되면 막사로 바꿀 수 있어요.</span></div>
+        <button class="upgrade-btn tp-dark" id="btn-convert-specops">특수부대 막사로 바꾸기 (병력 1,000 필요)</button>
+        <button class="upgrade-btn tp-blue" id="btn-launch-specops">타격할 곳 고르기</button>
+        <div class="tp-note">부두: <span id="tower-dock-text">바다와 닿아 있지 않아 부두를 지을 수 없어요.</span></div>
+        <button class="upgrade-btn tp-blue" id="btn-build-dock">부두 짓기 (병력 1,000 필요)</button>
         <button class="upgrade-btn" id="btn-upgrade-tower">기지 강화 (Lv.2) · 40G</button>
         <button class="upgrade-btn" id="btn-panel-upgrade-all" style="background:linear-gradient(180deg,#86efac,#22c55e);">보유 모든 기지 일괄 강화 (Ctrl+U)</button>
     </div>
@@ -2440,7 +2446,7 @@ class InfiniteWorldManager {
             cap.towerLevel = 4;
             cap.maxTroops = 380;
             cap.troops = 145 + (pCountry?.startBonus || 0);
-            cap.specOpsCount = 1;
+            cap.specOpsCount = 0;
 
             for (let i = 1; i < Math.min(7, newNodes.length); i++) {
                 const t = newNodes[i];
@@ -2783,7 +2789,7 @@ class CountryBallsGame {
 
     // --- CONVENIENCE: SELECT ALL VISIBLE OWNED & UPGRADE ALL BASES ---
     selectAllVisibleOwned() {
-        const owned = this.territories.filter(t => t.owner === this.playerCountryId && t.troops >= 2 && this.isTerritoryVisible(t.x, t.y, 120));
+        const owned = this.territories.filter(t => t.owner === this.playerCountryId && t.troops >= 2 && !t.isSpecOpsBase && this.isTerritoryVisible(t.x, t.y, 120));
         if (owned.length === 0) {
             this.showToast('현재 화면에 출격 가능한 아군 영토가 없습니다.');
             return;
@@ -3422,8 +3428,6 @@ class CountryBallsGame {
                 this.closeTowerPanel();
             } else if (e.key === '1') {
                 this.useMobilize();
-            } else if (e.key === '2') {
-                this.armSpecOpsFromTerritory(null);
             } else if (e.key === '3') {
                 this.toggleAirstrikeMode();
             } else if (e.key === '4') {
@@ -3617,7 +3621,15 @@ class CountryBallsGame {
                 return;
             }
 
-            // Covert Special Forces Strike (Can target ANY visible territory, even allied!)
+            // 부두 상대편 고르기
+            if (this.dockFrom != null && this.pickDockTarget) {
+                if (this.pickDockTarget(hit, isFogged)) return;
+            }
+            // 특수부대 막사 타격: 내 땅을 누르면 취소
+            if (this.specOpsMode && hit && hit.owner === this.playerCountryId) {
+                this.specOpsMode = false;
+                this.specOpsSourceId = null;
+            }
             if (this.specOpsMode) {
                 if (hit && !isFogged && hit.owner !== this.playerCountryId) {
                     this.executeSpecOpsStrike(hit);
@@ -3714,7 +3726,7 @@ class CountryBallsGame {
             const hover = this.findTerritoryAt(worldPos.x, worldPos.y);
             const isFogged = hover && !this.devRevealFog && !this.visibleSet.has(hover.id);
             if (hover && !isFogged) {
-                if (hover.owner === this.playerCountryId && this.selectedTargets.size === 0 && !this.selectedSources.has(hover.id) && hover.troops >= 2) {
+                if (hover.owner === this.playerCountryId && this.selectedTargets.size === 0 && !this.selectedSources.has(hover.id) && hover.troops >= 2 && !hover.isSpecOpsBase) {
                     this.selectedSources.add(hover.id);
                     sfx.select();
                 } else if (!this.selectedSources.has(hover.id)) {
@@ -3734,7 +3746,7 @@ class CountryBallsGame {
                 this.isLassoing = false;
                 if (this.lassoPoints.length >= 3) {
                     const enclosed = this.territories.filter(t =>
-                        t.owner === this.playerCountryId && t.troops >= 2 && pointInPolygon(t.x, t.y, this.lassoPoints)
+                        t.owner === this.playerCountryId && t.troops >= 2 && !t.isSpecOpsBase && pointInPolygon(t.x, t.y, this.lassoPoints)
                     );
                     if (enclosed.length > 0) {
                         this.selectedSources.clear();
@@ -3781,13 +3793,7 @@ class CountryBallsGame {
                                 return false;
                             }
                         }
-                        if (src.isSpecOpsBase) {
-                            const hops = this.getHopDistance(srcId, tid, 5);
-                            if (hops > 4) {
-                                this.showToast('특수부대 기지는 4칸 이내의 영토만 공격할 수 있습니다!');
-                                return false;
-                            }
-                        }
+                        if (this.seaBlock && this.seaBlock(src, tNode)) return false;
                         return true;
                     });
                     if (allowedTargets.length === 0) return;
@@ -4320,13 +4326,9 @@ class CountryBallsGame {
                     }
                 }
 
-                // Very slow Special Forces recruitment per owned territory (28s per squad, max 3)
-                if (t.owner === this.playerCountryId && t.specOpsCount < 3) {
-                    t.specOpsTimer += dt;
-                    if (t.specOpsTimer >= 28) {
-                        t.specOpsTimer = 0;
-                        t.specOpsCount += 1;
-                    }
+                // 특수부대 막사 타격 대기 시간
+                if (t.isSpecOpsBase && t.specOpsTimer > 0) {
+                    t.specOpsTimer = Math.max(0, t.specOpsTimer - dt);
                 }
             }
         }
@@ -4571,7 +4573,7 @@ class CountryBallsGame {
         this.territories.forEach(t => {
             if (t.owner === this.playerCountryId) {
                 infantryCnt += Math.floor(t.troops);
-                specOpsCnt += (t.specOpsCount || 0);
+                if (t.isSpecOpsBase) specOpsCnt += 1;
             }
         });
         this.marchingUnits.forEach(u => {
@@ -4668,6 +4670,7 @@ class CountryBallsGame {
             ctx.stroke();
         }
 
+        if (this.drawDockRoutes) this.drawDockRoutes(ctx);
         const visibleTerritories = this.territories.filter(t => this.isTerritoryVisible(t.x, t.y, 460));
 
         // 2. Territory Polygons (Clean National Colors, Subtle Allied/Hostile Borders)
@@ -4822,7 +4825,7 @@ class CountryBallsGame {
             // Color-Coded Level Badge Pill
             if (t.owner !== 'neutral') {
                 const capCrown = t.isCapital ? '수도 ' : '';
-                const specBadge = (isPlayer && t.specOpsCount > 0) ? ` 특수${t.specOpsCount}` : '';
+                const specBadge = (isPlayer && t.isSpecOpsBase) ? ' 막사' : '';
                 const badgeText = isAlly ? `동맹 ${capCrown}Lv${t.towerLevel}` : `${capCrown}Lv${t.towerLevel}${specBadge}`;
 
                 const fontSize = Math.round(10.5 * invZoom);
@@ -4864,6 +4867,7 @@ class CountryBallsGame {
             ctx.fillText(countText, t.x, t.y + baseRadius - 2 * invZoom);
         });
 
+        if (this.drawDockMarks) this.drawDockMarks(ctx);
         // 7. Airstrike Jets, Particles & Floating Texts
         this.airstrikeJets.forEach(jet => {
             const curX = jet.x + (jet.tx - jet.x) * jet.progress;
@@ -5042,6 +5046,329 @@ if (document.readyState === 'loading') {
 } else {
     initCountryBallsGame();
 }
+</script>
+<script>
+/* 컨트리볼 세계대전: 특수부대 막사와 부두 */
+(function () {
+  if (typeof CountryBallsGame === 'undefined') return;
+  var P = CountryBallsGame.prototype;
+  var NEED = 1000;      // 막사, 부두, 바다 건너기에 필요한 병력
+  var CD = 15;          // 막사 타격 대기 시간(초)
+
+  function $(id) { return document.getElementById(id); }
+  function me(g) { return g.playerCountryId; }
+
+  // 땅덩어리 번호: 서로 맞닿은 땅끼리 같은 번호 (바다로 떨어진 섬은 다른 번호)
+  // 위아래옆으로 붙어 있거나, 대각선이면 사이 칸 하나가 땅일 때만 맞닿은 것으로 봄
+  function land(g) {
+    var T = g.territories;
+    if (g.__lm && g.__lmN === T.length) return g.__lm;
+    var idx = new Map(), lm = new Int32Array(T.length), k = 0, i;
+    for (i = 0; i < T.length; i++) { idx.set(T[i].gx + ',' + T[i].gy, i); lm[i] = -1; }
+    function at(x, y) { var v = idx.get(x + ',' + y); return v === undefined ? -1 : v; }
+    for (i = 0; i < T.length; i++) {
+      if (lm[i] >= 0) continue;
+      var st = [i]; lm[i] = k;
+      while (st.length) {
+        var a = T[st.pop()], x = a.gx, y = a.gy;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          var b = at(x + dx, y + dy);
+          if (b < 0 || lm[b] >= 0) continue;
+          if (dx && dy && at(x + dx, y) < 0 && at(x, y + dy) < 0) continue;
+          lm[b] = k; st.push(b);
+        }
+      }
+      k++;
+    }
+    g.__lm = lm; g.__lmN = T.length;
+    return lm;
+  }
+  P.landOf = function (t) { return t ? land(this)[t.id] : -1; };
+
+  // 바다와 맞닿은 땅인지
+  P.isCoastal = function (t) {
+    if (!t) return false;
+    var c = this.__coast || (this.__coast = new Map());
+    if (c.has(t.id)) return c.get(t.id);
+    var wg = this.worldGen, res = false;
+    if (wg && wg.isLandCell && wg.getDeterministicSeed) {
+      for (var oy = -1; oy <= 1 && !res; oy++) for (var ox = -1; ox <= 1; ox++) {
+        if (!ox && !oy) continue;
+        var gx = t.gx + ox, gy = t.gy + oy;
+        if (!wg.isLandCell(gx, gy, wg.getDeterministicSeed(gx, gy).landHash)) { res = true; break; }
+      }
+    }
+    c.set(t.id, res);
+    return res;
+  };
+
+  function routes(g) {
+    if (g.__routes && g.__routesN === g.territories.length) return g.__routes;
+    var R = [], T = g.territories;
+    for (var i = 0; i < T.length; i++) {
+      var d = T[i].dockTo;
+      if (!d || !d.length) continue;
+      for (var j = 0; j < d.length; j++) if (d[j] > i && T[d[j]]) R.push([i, d[j]]);
+    }
+    g.__routes = R; g.__routesN = T.length;
+    return R;
+  }
+  function resetCache(g) { g.__routes = null; g.__lm = null; g.__coast = null; }
+
+  // 바다 건너 보내기 검사. 막히면 이유 문장을 돌려줌
+  P.seaRule = function (src, target) {
+    if (!src || !target) return '';
+    var lm = land(this);
+    if (lm[src.id] === lm[target.id]) return '';
+    var R = routes(this), T = this.territories, ok = false;
+    for (var i = 0; i < R.length && !ok; i++) {
+      var a = T[R[i][0]], b = T[R[i][1]];
+      if (lm[a.id] === lm[src.id] && a.owner === me(this) && lm[b.id] === lm[target.id]) ok = true;
+      else if (lm[b.id] === lm[src.id] && b.owner === me(this) && lm[a.id] === lm[target.id]) ok = true;
+    }
+    if (!ok) return '바다 건너는 양쪽 바닷가에 부두를 지어야 갈 수 있어요. 병력 1,000 이상인 바닷가 땅을 눌러 부두를 지으세요.';
+    if (src.troops < NEED) return '바다를 건너려면 보내는 땅에 병력이 1,000 이상 있어야 해요.';
+    return '';
+  };
+  P.seaBlock = function (src, target) {
+    var why = this.seaRule(src, target);
+    if (!why) return false;
+    var t = performance.now();
+    if (!this.__seaToastAt || t - this.__seaToastAt > 1500) { this.__seaToastAt = t; this.showToast(why); }
+    return true;
+  };
+
+  // ---------- 영토 창 ----------
+  P.refreshTowerPanel = function () {
+    if (this.inspectedTerritoryId === null) return;
+    var t = this.territories[this.inspectedTerritoryId];
+    if (!t || t.owner !== me(this)) { this.closeTowerPanel(); return; }
+    var troops = Math.floor(t.troops);
+    var dock = t.dockTo && t.dockTo.length;
+    var label = t.isSpecOpsBase ? '특수부대 막사' : (t.isCapital ? '수도 요새' : (dock ? '부두' : '병사 기지'));
+    $('tower-panel-title').textContent = label + ' #' + (t.id + 1);
+    $('tower-stats-text').textContent = '레벨 Lv.' + t.towerLevel + '/5 · 병력 ' + troops + '/' + t.maxTroops;
+
+    var cd = Math.ceil(t.specOpsTimer || 0);
+    $('tower-specops-text').textContent = t.isSpecOpsBase
+      ? (cd > 0 ? '다음 타격까지 ' + cd + '초' : '타격 준비 완료. 지도에서 한 곳을 누르세요.')
+      : (troops >= NEED ? '막사로 바꿀 수 있어요.' : '병력 1,000이 되면 막사로 바꿀 수 있어요. (지금 ' + troops + ')');
+
+    var conv = $('btn-convert-specops');
+    conv.classList.toggle('hidden', !!t.isSpecOpsBase);
+    conv.textContent = '특수부대 막사로 바꾸기 (병력 1,000 필요)';
+    conv.disabled = troops < NEED;
+
+    var go = $('btn-launch-specops');
+    go.classList.toggle('hidden', !t.isSpecOpsBase);
+    go.disabled = cd > 0;
+    go.textContent = this.specOpsMode && this.specOpsSourceId === t.id ? '타격할 곳을 누르세요 (다시 누르면 취소)' : (cd > 0 ? cd + '초 뒤 타격 가능' : '타격할 곳 고르기');
+
+    var coast = this.isCoastal(t);
+    var dt = $('tower-dock-text'), db = $('btn-build-dock');
+    if (dt) {
+      if (!coast) dt.textContent = '바다와 닿아 있지 않아 부두를 지을 수 없어요.';
+      else if (dock) dt.textContent = '부두 ' + t.dockTo.length + '곳과 바닷길이 이어져 있어요.';
+      else dt.textContent = troops >= NEED ? '부두를 지을 수 있어요.' : '병력 1,000이 되면 부두를 지을 수 있어요. (지금 ' + troops + ')';
+    }
+    if (db) {
+      db.classList.toggle('hidden', !coast);
+      db.disabled = troops < NEED;
+      db.textContent = this.dockFrom === t.id ? '바다 건너편 바닷가 땅을 누르세요 (다시 누르면 취소)' : (dock ? '부두 하나 더 잇기 (병력 1,000 필요)' : '부두 짓기 (병력 1,000 필요)');
+    }
+
+    var upg = $('btn-upgrade-tower');
+    if (t.towerLevel >= 5) { upg.textContent = '최대 레벨 도달 (Lv.5)'; upg.disabled = true; }
+    else { var cost = 25 + t.towerLevel * 15; upg.textContent = '기지 강화 (Lv.' + (t.towerLevel + 1) + ') · ' + cost + 'G'; upg.disabled = this.gold < cost; }
+  };
+
+  // ---------- 특수부대 막사 ----------
+  P.convertToSpecOpsBase = function () {
+    var t = this.territories[this.inspectedTerritoryId];
+    if (!t || t.owner !== me(this) || t.isSpecOpsBase) return;
+    if (t.troops < NEED) { this.showToast('병력이 1,000 이상 있는 땅만 특수부대 막사로 바꿀 수 있어요.'); return; }
+    t.isSpecOpsBase = true;
+    t.specOpsTimer = 0;
+    t.specOpsCount = 0;
+    t.popScale = 1.35;
+    this.selectedSources.delete(t.id);
+    try { sfx.victory(); } catch (e) {}
+    this.spawnParticles(t.x, t.y, '#38bdf8', 20);
+    this.addFloatingText(t.x, t.y - 30, '특수부대 막사', '#38bdf8');
+    this.showToast('특수부대 막사가 됐어요. 막사를 누른 뒤 타격할 곳 한 곳을 누르세요.');
+    this.refreshTowerPanel();
+    this.updateHUD();
+  };
+
+  function cancelStrike(g) {
+    if (!g.specOpsMode) return;
+    g.specOpsMode = false; g.specOpsSourceId = null;
+  }
+  P.cancelSpecialModes = function () {
+    cancelStrike(this);
+    this.dockFrom = null;
+  };
+
+  P.armSpecOpsFromTerritory = function (src) {
+    if (!src || !src.isSpecOpsBase || src.owner !== me(this)) {
+      this.showToast('특수부대 막사를 먼저 누르세요. 병력 1,000 이상인 땅을 막사로 바꿀 수 있어요.');
+      return;
+    }
+    if (this.specOpsMode && this.specOpsSourceId === src.id) { cancelStrike(this); this.showToast('타격을 취소했어요.'); this.refreshTowerPanel(); return; }
+    if ((src.specOpsTimer || 0) > 0) { this.showToast('이 막사는 ' + Math.ceil(src.specOpsTimer) + '초 뒤에 다시 타격할 수 있어요.'); return; }
+    this.airstrikeMode = false; this.nukeMode = false; this.dockFrom = null;
+    var a = $('skill-airstrike'), n = $('skill-nuke');
+    if (a) a.classList.remove('armed'); if (n) n.classList.remove('armed');
+    this.selectedSources.clear(); this.selectedTargets.clear();
+    this.specOpsMode = true;
+    this.specOpsSourceId = src.id;
+    try { sfx.select(); } catch (e) {}
+    this.showToast('특수부대 출동 준비: 타격할 곳 한 곳을 누르세요.');
+    this.refreshTowerPanel();
+  };
+
+  P.executeSpecOpsStrike = function (target) {
+    var self = this, src = this.territories[this.specOpsSourceId];
+    cancelStrike(this);
+    if (!src || !src.isSpecOpsBase || src.owner !== me(this)) { this.showToast('막사를 잃어서 타격할 수 없어요.'); this.refreshTowerPanel(); return; }
+    if ((src.specOpsTimer || 0) > 0) { this.showToast('이 막사는 ' + Math.ceil(src.specOpsTimer) + '초 뒤에 다시 타격할 수 있어요.'); return; }
+    var why = this.seaRule(src, target);
+    if (why) { this.showToast(why); return; }
+    src.specOpsTimer = CD;
+    src.popScale = 0.85;
+    try { sfx.airstrike(); } catch (e) {}
+    this.screenShake = 8;
+    this.spawnProjectile(src.x, src.y, target.x, target.y, me(this), 'rocket');
+    var dist = Math.hypot(target.x - src.x, target.y - src.y);
+    var delay = Math.min(1600, 260 + dist * 0.35);
+    setTimeout(function () {
+      if (!self.isRunning || !target) return;
+      var lost = Math.max(12, Math.floor(target.troops * 0.65));
+      target.troops = Math.max(1, target.troops - lost);
+      target.hitFlash = 0.45;
+      target.popScale = 0.78;
+      self.spawnExplosion(target.x, target.y, 46);
+      self.spawnParticles(target.x, target.y, '#38bdf8', 22);
+      self.addFloatingText(target.x, target.y - 26, '특수부대 타격 -' + lost, '#38bdf8');
+      self.showToast('특수부대가 도착해서 타격했어요.');
+    }, delay);
+    this.refreshTowerPanel();
+    this.updateHUD();
+  };
+
+  // ---------- 부두 ----------
+  P.startDockFrom = function (t) {
+    if (!t || t.owner !== me(this)) return;
+    if (this.dockFrom === t.id) { this.dockFrom = null; this.showToast('부두 짓기를 취소했어요.'); this.refreshTowerPanel(); return; }
+    if (!this.isCoastal(t)) { this.showToast('바다와 닿아 있는 땅에만 부두를 지을 수 있어요.'); return; }
+    if (t.troops < NEED) { this.showToast('병력이 1,000 이상 있어야 부두를 지을 수 있어요.'); return; }
+    cancelStrike(this);
+    this.dockFrom = t.id;
+    try { sfx.select(); } catch (e) {}
+    this.showToast('바다 건너편에서 부두를 지을 바닷가 땅을 누르세요.');
+    this.refreshTowerPanel();
+  };
+  // 부두 상대편 고르기. 처리했으면 true
+  P.pickDockTarget = function (hit, fogged) {
+    var a = this.territories[this.dockFrom];
+    if (!a || a.owner !== me(this)) { this.dockFrom = null; return false; }
+    if (hit && hit.owner === me(this) && this.landOf(hit) === this.landOf(a)) { this.dockFrom = null; this.refreshTowerPanel(); return false; }
+    if (!hit) { this.showToast('바다 건너편 바닷가 땅을 누르세요. 취소하려면 내 땅을 누르세요.'); return true; }
+    if (fogged) { this.showToast('보이는 곳에만 부두를 지을 수 있어요.'); return true; }
+    if (this.landOf(hit) === this.landOf(a)) { this.showToast('같은 땅덩어리예요. 바다 건너편 땅을 누르세요.'); return true; }
+    if (!this.isCoastal(hit)) { this.showToast('바다와 닿아 있는 땅을 골라 주세요.'); return true; }
+    if (a.troops < NEED) { this.dockFrom = null; this.showToast('병력이 1,000 아래로 줄어서 부두를 짓지 못했어요.'); this.refreshTowerPanel(); return true; }
+    a.dockTo = a.dockTo || []; hit.dockTo = hit.dockTo || [];
+    if (a.dockTo.indexOf(hit.id) < 0) a.dockTo.push(hit.id);
+    if (hit.dockTo.indexOf(a.id) < 0) hit.dockTo.push(a.id);
+    this.dockFrom = null;
+    this.__routes = null;
+    try { sfx.capture(); } catch (e) {}
+    this.spawnParticles(a.x, a.y, '#e0f2fe', 14);
+    this.spawnParticles(hit.x, hit.y, '#e0f2fe', 14);
+    this.addFloatingText(hit.x, hit.y - 28, '부두', '#e0f2fe');
+    this.showToast('양쪽에 부두를 지었어요. 이제 병력 1,000 이상인 땅에서 바다 건너로 보낼 수 있어요.');
+    this.refreshTowerPanel();
+    return true;
+  };
+
+  P.drawDockRoutes = function (ctx) {
+    var R = routes(this);
+    var z = this.cam.zoom, T = this.territories, i;
+    if (this.dockFrom != null && T[this.dockFrom] && this.pointerWorldPos) {
+      var s = T[this.dockFrom];
+      ctx.save();
+      ctx.setLineDash([16 / z, 12 / z]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 3 / z;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(this.pointerWorldPos.x, this.pointerWorldPos.y); ctx.stroke();
+      ctx.restore();
+    }
+    if (!R.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (i = 0; i < R.length; i++) {
+      var a = T[R[i][0]], b = T[R[i][1]];
+      if (!this.isTerritoryVisible(a.x, a.y, 2400) && !this.isTerritoryVisible(b.x, b.y, 2400)) continue;
+      ctx.setLineDash([18 / z, 12 / z]);
+      ctx.strokeStyle = 'rgba(15,23,42,0.35)';
+      ctx.lineWidth = 7 / z;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 3.5 / z;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  };
+  // 부두 표시(땅 위)
+  P.drawDockMarks = function (ctx) {
+    var R = routes(this), T = this.territories, z = this.cam.zoom, seen = {};
+    for (var i = 0; i < R.length; i++) for (var k = 0; k < 2; k++) {
+      var t = T[R[i][k]];
+      if (seen[t.id] || !this.isTerritoryVisible(t.x, t.y, 200)) continue;
+      seen[t.id] = 1;
+      var r = 9 / z, x = t.x + 22 / z, y = t.y + 16 / z;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#0a84ff'; ctx.fill();
+      ctx.lineWidth = 2 / z; ctx.strokeStyle = '#fff'; ctx.stroke();
+      // 닻 모양
+      ctx.beginPath();
+      ctx.moveTo(x, y - r * 0.55); ctx.lineTo(x, y + r * 0.5);
+      ctx.moveTo(x - r * 0.45, y - r * 0.2); ctx.lineTo(x + r * 0.45, y - r * 0.2);
+      ctx.arc(x, y - r * 0.05, r * 0.55, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.lineWidth = 1.6 / z; ctx.stroke();
+    }
+  };
+
+  // 영토 창 열기: 막사면 바로 타격 준비
+  var openT = P.openTowerPanel, closeT = P.closeTowerPanel;
+  P.openTowerPanel = function (t) {
+    openT.call(this, t);
+    if (t && t.isSpecOpsBase && t.owner === me(this) && !this.specOpsMode && !(t.specOpsTimer > 0)) this.armSpecOpsFromTerritory(t);
+  };
+  P.closeTowerPanel = function () {
+    closeT.call(this);
+    this.dockFrom = null;
+  };
+
+  // 새 판, 이어하기 때 캐시 지우기
+  var sm = P.startMatch, ld = P.loadSavedGame;
+  P.startMatch = function () { resetCache(this); this.dockFrom = null; var r = sm.apply(this, arguments); resetCache(this); return r; };
+  P.loadSavedGame = function () { resetCache(this); this.dockFrom = null; var r = ld.apply(this, arguments); resetCache(this); return r; };
+
+  // 단추 연결
+  function wire() {
+    var g = window.game;
+    if (!g || !$('btn-build-dock')) return setTimeout(wire, 80);
+    $('btn-build-dock').addEventListener('click', function () {
+      var t = g.territories[g.inspectedTerritoryId];
+      g.startDockFrom(t);
+    });
+  }
+  wire();
+})();
 </script>
 <script>
 /* 같이 하기: 방 열기, 방 목록, 호스트 보드, 나라 잠금, 나라 교환
@@ -6248,7 +6575,7 @@ if (document.readyState === 'loading') {
       $('hb-round').textContent = r.round ? String(r.round) : '-';
       $('hb-list-title').textContent = st === 'lobby' ? '참가자' : (st === 'playing' ? '실시간 순위' : '이번 판 순위');
       $('host-board-status').textContent = st === 'lobby'
-        ? (cnt === 0 ? '참가자를 기다리고 있어요. 다른 기기에서 이 파일을 열고 같이 하기를 누르면 이 방이 보여요. 이 화면은 경기가 끝날 때까지 열어 두세요.' : (noC ? '나라를 안 고른 ' + noC + '명은 시작할 때 남은 나라로 정해져요.' : '모두 나라를 골랐어요. 준비되면 게임을 시작해 주세요.'))
+        ? (cnt === 0 ? '참가자를 기다리고 있어요. 다른 기기에서 이 게임 주소를 열고 같이 하기를 누르면 이 방이 보여요. 이 화면은 경기가 끝날 때까지 열어 두세요.' : (noC ? '나라를 안 고른 ' + noC + '명은 시작할 때 남은 나라로 정해져요.' : '모두 나라를 골랐어요. 준비되면 게임을 시작해 주세요.'))
         : st === 'playing' ? '경기가 진행 중이에요. 순위는 참가자 기록이 올 때마다 바뀌어요.' : '경기가 끝났어요. 새 판을 준비하거나 방을 닫을 수 있어요.';
       renderPlayers($('host-board-players'), $('host-board-count'));
       setPills('hb-map', r.map); setPills('hb-diff', r.diff); setPills('hb-lock', r.locked ? 1 : 0);
@@ -6473,7 +6800,9 @@ if (document.readyState === 'loading') {
   var KEYS = [
     ['화면 이동', ['W', 'A', 'S', 'D']],
     ['여러 곳 고르기', ['Shift', '드래그']],
-    ['스킬', ['1', '~', '5']],
+    ['스킬', ['1', '3', '4', '5']],
+    ['막사 타격', ['막사 클릭', '목표 클릭']],
+    ['바다 건너기', ['부두 짓기', '건너편 클릭']],
     ['모든 기지 강화', ['U']],
     ['화면 속 내 땅 전부', ['Q']],
     ['내 수도로', ['Space']],
@@ -6487,7 +6816,9 @@ if (document.readyState === 'loading') {
     ['동맹', '다른 나라 땅을 길게 누르기, 또는 외교 목록'],
     ['기지 강화', '내 땅을 한 번 누르면 이 사이드바 위에 나와요'],
     ['여러 곳 고르기', '왼쪽 아래 올가미 버튼'],
-    ['스킬', '사이드바의 스킬을 누른 뒤 지도에서 목표 누르기']
+    ['스킬', '사이드바의 스킬을 누른 뒤 지도에서 목표 누르기'],
+    ['특수부대 막사', '병력 1,000인 내 땅을 눌러 막사로 바꾸고, 막사를 누른 뒤 목표 한 곳 누르기'],
+    ['바다 건너기', '병력 1,000인 바닷가 땅을 눌러 부두 짓기, 건너편 바닷가 땅 누르기']
   ];
   function chip(t) { return '<span class="key-chip">' + esc(t) + '</span>'; }
   var SVG = {
