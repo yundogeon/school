@@ -18,23 +18,79 @@
     var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     return s >= 600 && coarse;
   }
+  var forced = /[?&]tablet=[01]/.test(q);
   var on = false;
   try { on = detect(); } catch (e) { on = false; }
-  window.__cbTablet = on;
-  if (!on) return;
   var root = document.documentElement;
-  root.classList.add('cb-tablet');
   function fire() { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }
   function orient() {
+    if (!on) { root.classList.remove('cb-port', 'cb-land'); return; }
     var p = window.innerHeight > window.innerWidth * 1.05;
     var was = root.classList.contains('cb-port');
     root.classList.toggle('cb-port', p);
     root.classList.toggle('cb-land', !p);
     if (was !== p) setTimeout(fire, 30);
   }
+  // 태블릿판 켜고 끄기 (기기를 알아보고 저절로 바뀌어요)
+  function setOn(v) {
+    v = !!v;
+    if (v === on && root.classList.contains('cb-tablet') === v) return;
+    on = v; window.__cbTablet = v;
+    root.classList.toggle('cb-tablet', v);
+    if (!v) root.classList.remove('cb-sheet-big');
+    orient(); setTimeout(fire, 30);
+  }
+  window.__cbTablet = on;
+  root.classList.toggle('cb-tablet', on);
   orient();
   window.addEventListener('resize', orient);
   window.addEventListener('orientationchange', function () { setTimeout(function () { orient(); fire(); }, 300); });
+  // 큰 화면에서 손가락으로 만지면 태블릿판, 마우스를 쓰는 기기에서 마우스를 움직이면 컴퓨터판
+  var big = function () { return Math.min(screen.width || 0, screen.height || 0) >= 600 || Math.min(window.innerWidth, window.innerHeight) >= 600; };
+  var fine = function () { return !!(window.matchMedia && window.matchMedia('(any-pointer: fine)').matches && window.matchMedia('(hover: hover)').matches); };
+  var lastTouch = 0, mouseRun = 0;
+  window.addEventListener('pointerdown', function (e) {
+    if (forced) return;
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') { lastTouch = Date.now(); if (!on && big()) setOn(true); }
+  }, true);
+  window.addEventListener('pointermove', function (e) {
+    if (forced || !on || e.pointerType !== 'mouse' || !fine()) return;
+    if (Date.now() - lastTouch < 3000) { mouseRun = 0; return; }
+    if (++mouseRun > 25) { mouseRun = 0; setOn(false); }
+  }, true);
+  window.addEventListener('touchstart', function () { lastTouch = Date.now(); if (!forced && !on && big()) setOn(true); }, { capture: true, passive: true });
+
+  // 단추가 가끔 안 눌리는 문제: 누르는 사이 단추가 새로 그려지거나 손가락이 조금 움직여도 눌리게 해요
+  var pd = null, lastSyn = null, lastP = null;
+  function btnOf(el) { return el && el.closest ? el.closest('button, [data-o], [role="button"]') : null; }
+  function keyOf(b) { return b ? (b.id || '') + '|' + (b.getAttribute('data-o') || b.getAttribute('data-q') || b.getAttribute('data-k') || '') + '|' + (b.textContent || '').trim().slice(0, 24) : ''; }
+  window.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse') { pd = null; return; }
+    var b = btnOf(e.target);
+    pd = b ? { b: b, k: keyOf(b), x: e.clientX, y: e.clientY, t: Date.now(), done: false } : null;
+  }, true);
+  window.addEventListener('click', function (e) {
+    var b = btnOf(e.target);
+    if (lastSyn && b && Date.now() - lastSyn.t < 500 && (b === lastSyn.b || keyOf(b) === lastSyn.k)) { e.stopImmediatePropagation(); e.preventDefault(); lastSyn = null; return; }
+    if (pd) pd.done = true;
+    if (lastP) lastP.done = true;
+  }, true);
+  window.addEventListener('pointerup', function (e) {
+    var p = pd; pd = null; lastP = p;
+    if (!p || e.pointerType === 'mouse') return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (dx * dx + dy * dy > 26 * 26 || Date.now() - p.t > 1500) return;
+    var x = e.clientX, y = e.clientY;
+    setTimeout(function () {
+      if (p.done) return;
+      var b = p.b.isConnected ? p.b : null;
+      if (!b) { var at = btnOf(document.elementFromPoint(x, y)); if (at && keyOf(at) === p.k) b = at; }
+      if (!b || b.disabled || b.closest('.hidden')) return;
+      try { b.click(); } catch (err) {}
+      lastSyn = { b: b, k: p.k, t: Date.now() };
+    }, 90);
+  }, true);
+  window.addEventListener('pointercancel', function () { pd = null; }, true);
 
   function $(id) { return document.getElementById(id); }
   // 세로 화면: 아래 시트 손잡이 (누르면 크게, 다시 누르면 작게)
@@ -1523,6 +1579,28 @@
         .sh-man.hidden { display: none; }
         .sh-man .set-row .sh-pct { flex: 0 0 82px; }
         .sh-note { font-size: 12px; font-weight: 600; line-height: 1.45; color: rgba(255, 255, 255, 0.78); }
+        /* ---- 위쪽 메뉴: 단추 수가 달라도 줄 바꿈으로 맞춤 (12-18) ---- */
+        .cb-orders .ord-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+        .cb-orders .ord-btn { flex: 1 1 auto; min-width: 96px; white-space: nowrap; }
+        @media (max-width: 460px) { .cb-orders .ord-btn { min-width: calc(50% - 4px); flex-basis: calc(50% - 4px); white-space: normal; } }
+        @media (max-height: 520px) { .cb-orders .ord-btn { min-width: 84px; } }
+
+        /* 땅을 빼앗기면 경고등 */
+        .cb-alert { position: absolute; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; max-width: min(92vw, 520px); min-height: 44px; padding: 8px 16px 8px 12px; border: 0; border-radius: 999px; background: rgba(60, 10, 14, 0.92); color: #fff; font: inherit; font-size: 14px; box-shadow: 0 6px 24px rgba(255, 59, 48, 0.35), inset 0 0 0 1px rgba(255, 69, 58, 0.7); cursor: pointer; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+        .cb-alert.hidden { display: none; }
+        .cb-alert b { color: #ff453a; font-weight: 800; }
+        .cb-alert span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cb-alert em { font-style: normal; color: rgba(255,255,255,0.65); font-size: 13px; }
+        .cb-alert-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 10px 3px rgba(255, 59, 48, 0.8); animation: cbAlertBlink 0.8s ease-in-out infinite; }
+        .cb-alert.flash { animation: cbAlertIn 0.35s ease-out; }
+        @keyframes cbAlertBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+        @keyframes cbAlertIn { 0% { transform: translateX(-50%) scale(0.85); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+        body.ord-on .cb-alert { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+        /* 터치: 단추를 누르면 바로 반응하고 두 번 누르기 확대가 없게 */
+        button, .ord-btn, .dev-btn, [data-o], [data-q] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        .cb-tablet #dev-panel { left: 12px; right: auto; bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); width: min(360px, 92vw); max-height: 62vh; }
+        .cb-tablet .dev-btn { min-height: 44px; font-size: 13px; }
+        .cb-tablet.cb-port #dev-panel { left: 50%; transform: translateX(-50%); }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
@@ -3783,7 +3861,7 @@ class CountryBallsGame {
 
         this.updateHUD();
         this.saveGame();
-        this.showToast(`${pCountry.name} 출격! Shift+드래그(올가미)로 다수 영토 일괄 선택, 상대 수도 함락 시 즉시 합병!`);
+        this.showToast(`${pCountry.name} 출격! 내 땅을 끌어 여러 곳을 고르고, 적 땅까지 끌면 그곳으로 출격해요. 수도를 차지하면 수도와 이어진 땅을 합병해요.`);
     }
 
     // --- 5. INPUT HANDLING (MULTI-TERRITORY DRAG, FREEHAND LASSO & INFINITE PAN) ---
@@ -3952,7 +4030,7 @@ class CountryBallsGame {
                 this.destPick = false; this.selectedSources.clear(); this.selectedTargets.clear();
                 this.isDragging = true; this.dragMoved = true; this.__aim = false;
                 this.pointerDownScreen = screenPos; this.dragTargetNode = null;
-                if (h0.owner === this.playerCountryId && h0.troops >= 2 && !h0.isSpecOpsBase) this.selectedSources.add(h0.id);
+                if (h0.owner === this.playerCountryId && h0.troops >= 2) this.selectedSources.add(h0.id);
             }
             if (!this.isDragging && !this.isPanning) return;
             if (e.cancelable) e.preventDefault();
@@ -3974,13 +4052,14 @@ class CountryBallsGame {
             const hover = this.findTerritoryAt(worldPos.x, worldPos.y);
             const isFogged = hover && !this.devRevealFog && !this.visibleSet.has(hover.id);
             if (hover && !isFogged) {
-                if (!this.__aim && hover.owner !== this.playerCountryId && this.selectedTargets.size === 0 && this.selectedSources.size > 0) {
+                if (hover.owner !== this.playerCountryId && this.selectedTargets.size === 0 && this.selectedSources.size > 0) {
                     this.__aim = true;
+                    this.selectedTargets.add(hover.id);
                     sfx.select();
-                } else if (!this.__aim && hover.owner === this.playerCountryId && this.selectedTargets.size === 0 && !this.selectedSources.has(hover.id) && hover.troops >= 2 && !hover.isSpecOpsBase) {
+                } else if (!this.__aim && hover.owner === this.playerCountryId && this.selectedTargets.size === 0 && !this.selectedSources.has(hover.id) && hover.troops >= 2) {
                     this.selectedSources.add(hover.id);
                     sfx.select();
-                } else if (this.selectedTargets.size > 0 && !this.selectedSources.has(hover.id)) {
+                } else if (this.selectedTargets.size > 0 && !this.selectedSources.has(hover.id) && hover.owner !== this.playerCountryId) {
                     if (!this.selectedTargets.has(hover.id)) {
                         this.selectedTargets.add(hover.id);
                         sfx.select();
@@ -4020,14 +4099,12 @@ class CountryBallsGame {
             }
             if (!this.isDragging) return;
 
-            if (!this.dragMoved && this.selectedSources.size === 1 && this.selectedTargets.size === 0) {
-                const clickedId = Array.from(this.selectedSources)[0];
-                this.openTowerPanel(this.territories[clickedId]);
-                this.selectedSources.clear();
-            } else if (this.selectedTargets.size === 0 && this.selectedSources.size > 0 && (this.dragMoved || this.__aim)) {
-                this.destPick = true; this.airstrikeMode = false; this.nukeMode = false; this.specOpsMode = false;
-            } else if (this.selectedTargets.size === 1 && this.sendSelectedTo) {
-                this.sendSelectedTo(this.territories[Array.from(this.selectedTargets)[0]]);
+            if (this.selectedTargets.size === 0 && this.selectedSources.size > 0) {
+                this.destPick = false; this.airstrikeMode = false; this.nukeMode = false; this.specOpsMode = false;
+                if (this.inspectedTerritoryId !== null && this.inspectedTerritoryId !== undefined) { try { this.closeTowerPanel(); } catch (e) {} }
+                if (this.paintOrders) this.paintOrders();
+            } else if (this.selectedTargets.size > 0 && this.sendSelectedTo) {
+                this.sendSelectedTo(Array.from(this.selectedTargets).map(id => this.territories[id]));
             } else if (this.selectedTargets.size > 0) {
                 const targetIds = Array.from(this.selectedTargets);
                 const targetCount = targetIds.length;
@@ -4162,7 +4239,7 @@ class CountryBallsGame {
                 this.spawnParticles(target.x, target.y, '#4ade80', 2);
             }
         } else {
-            if (target.owner === this.playerCountryId && this.devGodMode) {
+            if ((target.owner === this.playerCountryId && this.devGodMode) || (this.__admGod && this.__admGod[target.owner])) {
                 return;
             }
             let damage = unit.power;
@@ -4200,8 +4277,9 @@ class CountryBallsGame {
                 let annexedCount = 0;
                 if (wasCapital && prevOwner !== 'neutral') {
                     target.isCapital = false;
+                    const chunk = this.capitalChunk ? this.capitalChunk(target, prevOwner) : null;
                     this.territories.forEach(other => {
-                        if (other.owner === prevOwner) {
+                        if (other.owner === prevOwner && (!chunk || chunk.has(other.id))) {
                             other.owner = unit.factionId;
                             other.isCapital = false;
                             other.troops = Math.max(6, Math.floor(other.troops * 0.5));
@@ -4209,6 +4287,7 @@ class CountryBallsGame {
                             annexedCount++;
                         }
                     });
+                    if (this.afterCapitalLost) this.afterCapitalLost(prevOwner);
                 }
 
                 if (unit.factionId === this.playerCountryId) {
@@ -4219,7 +4298,7 @@ class CountryBallsGame {
                     if (wasCapital && prevOwner !== 'neutral') {
                         const loser = cById(prevOwner);
                         this.addFloatingText(target.x, target.y - 26, `수도 함락! +${bonusGold}G`, '#facc15');
-                        this.showToast(`${loser ? loser.name : prevOwner} 수도 함락! 잔여 영토 ${annexedCount + 1}곳 즉시 합병 (+${bonusGold}G)`);
+                        this.showToast(`${loser ? loser.name : prevOwner} 수도 함락! 이어진 영토 ${annexedCount + 1}곳 합병 (+${bonusGold}G)`);
                     } else {
                         this.addFloatingText(target.x, target.y - 22, `+${bonusGold}G`, '#facc15');
                     }
@@ -5352,6 +5431,52 @@ if (document.readyState === 'loading') {
   }
   P.landOf = function (t) { return t ? land(this)[t.id] : -1; };
 
+  // ---------- 수도 함락: 수도와 이어진 땅만 넘어가요 ----------
+  // 수도에서 같은 나라 땅을 따라 맞닿아 이어진 덩어리 (위아래옆, 대각선은 사이 칸 하나가 땅일 때)
+  P.capitalChunk = function (cap, owner) {
+    var T = this.territories, idx = new Map(), i, out = new Set();
+    for (i = 0; i < T.length; i++) idx.set(T[i].gx + ',' + T[i].gy, i);
+    function at(x, y) { var v = idx.get(x + ',' + y); return v === undefined ? -1 : v; }
+    var st = [cap.id], seen = new Set([cap.id]);
+    while (st.length) {
+      var a = T[st.pop()], x = a.gx, y = a.gy;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        var b = at(x + dx, y + dy);
+        if (b < 0 || seen.has(b)) continue;
+        if (dx && dy && at(x + dx, y) < 0 && at(x, y + dy) < 0) continue;
+        seen.add(b);
+        if (T[b].owner !== owner) continue;
+        out.add(b); st.push(b);
+      }
+    }
+    return out;
+  };
+  // 수도를 잃은 나라: 남은 땅이 있으면 컴퓨터 나라는 바로 새 수도, 사람은 직접 정해요
+  P.afterCapitalLost = function (owner) {
+    var T = this.territories, left = [], i;
+    for (i = 0; i < T.length; i++) if (T[i].owner === owner) { if (T[i].isCapital) return 0; left.push(T[i]); }
+    if (!left.length) return 0;
+    var human = this.isHuman ? this.isHuman(owner) : owner === me(this);
+    if (!human) {
+      left.sort(function (a, b) { return (a.isSpecOpsBase ? 1 : 0) - (b.isSpecOpsBase ? 1 : 0) || b.troops - a.troops; });
+      var c = left[0];
+      c.isCapital = true; c.isSpecOpsBase = false; c.towerLevel = Math.max(c.towerLevel || 1, 3); c.maxTroops = Math.max(c.maxTroops || 0, 360); c.popScale = 1.3;
+      this.minimapDirty = true;
+      return left.length;
+    }
+    (this.__noCap || (this.__noCap = {}))[owner] = 1;
+    if (owner === me(this) && this.mpRole !== 'host') {
+      this.showToast('수도를 빼앗겼지만 떨어져 있던 땅 ' + left.length + '곳이 남았어요. 남은 땅을 눌러 "새 수도로 정하기"를 누르세요. (무료)');
+    }
+    return left.length;
+  };
+  P.hasCapital = function (o) {
+    var T = this.territories;
+    for (var i = 0; i < T.length; i++) if (T[i].owner === o && T[i].isCapital) return true;
+    return false;
+  };
+
   // 바다와 맞닿은 땅인지
   P.isCoastal = function (t) {
     if (!t) return false;
@@ -5388,7 +5513,8 @@ if (document.readyState === 'loading') {
     if (!src || !target || src.id === target.id) return '';
     var d = gd(src, target), o = src.owner;
     if (target.isCapital && target.owner !== 'neutral' && target.owner !== o && !this.areAllied(target.owner, o) && d > CAPR) return '적 수도는 3칸 안에서만 칠 수 있어요.';
-    if (!src.isSpecOpsBase && d > RANGE) return '일반 병사는 5칸 안까지만 갈 수 있어요.';
+    if (target.owner === o) return '';
+    if (!src.isSpecOpsBase && d > RANGE) return '다른 나라 땅은 5칸 안까지만 칠 수 있어요. 내 땅으로는 얼마든지 보낼 수 있어요.';
     return '';
   };
   P.seaRule = function (src, target) { return this.rangeRule(src, target); };
@@ -5439,14 +5565,16 @@ if (document.readyState === 'loading') {
     var cw = capWait(this);
     if (dt) {
       dt.style.display = ''; dt.classList.remove('hidden');
-      dt.textContent = t.isCapital ? '여기가 지금 수도예요. 다른 내 땅을 누르면 수도를 그곳으로 옮길 수 있어요.'
+      var noCap = !t.isCapital && !this.hasCapital(t.owner);
+      dt.textContent = noCap ? (t.isSpecOpsBase ? '수도가 없어요. 막사가 아닌 땅을 눌러 새 수도로 정하세요.' : '수도가 없어요. 이 땅을 새 수도로 정할 수 있어요. (무료)')
+        : t.isCapital ? '여기가 지금 수도예요. 다른 내 땅을 누르면 수도를 그곳으로 옮길 수 있어요.'
         : t.isSpecOpsBase ? '특수부대 막사로는 수도를 옮길 수 없어요.'
         : '이 땅으로 수도를 옮길 수 있어요. ' + CAPCOST + 'G, 1분에 한 번이에요.' + (cw > 0 ? ' (' + cw + '초 뒤 가능)' : '');
     }
     if (db) {
       db.style.display = ''; db.classList.toggle('hidden', !!(t.isCapital || t.isSpecOpsBase));
-      db.textContent = '여기로 수도 옮기기 · ' + CAPCOST + 'G';
-      db.disabled = this.gold < CAPCOST || cw > 0;
+      db.textContent = noCap ? '여기를 새 수도로 정하기 (무료)' : '여기로 수도 옮기기 · ' + CAPCOST + 'G';
+      db.disabled = noCap ? false : (this.gold < CAPCOST || cw > 0);
     }
 
     var upg = $('btn-upgrade-tower');
@@ -5469,10 +5597,12 @@ if (document.readyState === 'loading') {
     if (!t || t.owner !== o) return;
     if (t.isCapital) { this.showToast('여기가 이미 수도예요.'); return; }
     if (t.isSpecOpsBase) { this.showToast('특수부대 막사로는 수도를 옮길 수 없어요.'); return; }
-    var w = capWait(this);
+    var none = !this.hasCapital(o);
+    var w = none ? 0 : capWait(this);
     if (w > 0) { this.showToast('수도는 ' + w + '초 뒤에 다시 옮길 수 있어요.'); return; }
-    if (this.gold < CAPCOST) { this.showToast('수도를 옮길 자금이 부족해요. (' + CAPCOST + 'G 필요)'); return; }
-    this.gold -= CAPCOST;
+    if (!none && this.gold < CAPCOST) { this.showToast('수도를 옮길 자금이 부족해요. (' + CAPCOST + 'G 필요)'); return; }
+    if (!none) this.gold -= CAPCOST;
+    if (this.__noCap) delete this.__noCap[o];
     var old = this.territories.filter(function (x) { return x.owner === o && x.isCapital; });
     old.forEach(function (x) { x.isCapital = false; x.popScale = 1.15; });
     t.isCapital = true;
@@ -5483,7 +5613,7 @@ if (document.readyState === 'loading') {
     try { sfx.capture(); } catch (e) {}
     this.spawnParticles(t.x, t.y, '#fde047', 18);
     this.addFloatingText(t.x, t.y - 30, '새 수도', '#fde047');
-    this.showToast('수도를 옮겼어요. 이 땅을 빼앗기면 나라 전체를 잃으니 잘 지키세요.');
+    this.showToast(none ? '새 수도를 정했어요. 수도를 빼앗기면 수도와 이어진 땅을 모두 잃으니 잘 지키세요.' : '수도를 옮겼어요. 수도를 빼앗기면 수도와 이어진 땅을 모두 잃으니 잘 지키세요.');
     this.refreshTowerPanel();
     this.updateHUD();
   };
@@ -6014,32 +6144,43 @@ if (document.readyState === 'loading') {
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function mpc() { var M = window.__cbwwMP; return M && M.inMatch && !M.isHost ? M : null; }
 
-  // ---------- 고른 땅에서 한 곳으로 보내기 (내 땅도 돼요) ----------
+  // ---------- 고른 땅에서 보내기 (한 곳, 또는 끌어서 지나간 여러 곳으로 나눠서. 내 땅도 돼요) ----------
   P.sendSelectedTo = function (target) {
     var me = this.playerCountryId, T = this.territories, self = this;
+    var tgts = (Array.isArray(target) ? target : [target]).filter(function (t) { return !!t; });
     var ids = Array.from(this.selectedSources), sent = 0, cap = 0, sea = 0, few = 0;
-    var gone = 0, heli = 0;
+    var heli = 0;
+    if (!tgts.length) return 0;
     ids.forEach(function (id) {
       var s = T[id];
-      if (!s || s.owner !== me) { gone++; return; }
-      if (s.id === target.id) return;
+      if (!s || s.owner !== me) return;
+      var ok = [], why1 = '';
+      tgts.forEach(function (t) {
+        if (t.id === s.id) return;
+        var why = self.rangeRule ? self.rangeRule(s, t) : '';
+        if (why) { why1 = why1 || why; return; }
+        ok.push(t);
+      });
+      if (!ok.length) { if (why1) { if (why1.indexOf('수도') >= 0) cap++; else sea++; } return; }
       if (s.troops < 2) { few++; return; }
-      var why = self.rangeRule ? self.rangeRule(s, target) : '';
-      if (why) { if (why.indexOf('수도') >= 0) cap++; else sea++; return; }
       var n = Math.max(1, Math.floor(s.troops * self.sendRatio));
-      self.queueTroopDispatch(s, target, n);
-      if (s.isSpecOpsBase) heli++;
-      sent++;
+      var base = Math.floor(n / ok.length), rem = n % ok.length, did = false;
+      ok.forEach(function (t) {
+        var k = base + (rem > 0 ? 1 : 0); if (rem > 0) rem--;
+        if (k >= 1) { self.queueTroopDispatch(s, t, k); did = true; }
+      });
+      if (did) { sent++; if (s.isSpecOpsBase) heli++; }
     });
     this.selectedSources.clear(); this.selectedTargets.clear();
     this.destPick = false;
     var why = [];
     if (cap) why.push(cap + '곳은 적 수도와 3칸보다 멀어요');
-    if (sea) why.push(sea + '곳은 5칸보다 멀어요');
+    if (sea) why.push(sea + '곳은 공격하기에 5칸보다 멀어요');
     if (few) why.push(few + '곳은 병력이 2보다 적어요');
     if (sent) {
       try { sfx.dispatch(); } catch (e) {}
-      var to = target.owner === me ? '내 땅으로' : (this.areAllied(target.owner, me) ? '동맹 땅으로' : '공격하러');
+      var one = tgts[0];
+      var to = tgts.length > 1 ? tgts.length + '곳으로 나눠서' : (one.owner === me ? '내 땅으로' : (this.areAllied(one.owner, me) ? '동맹 땅으로' : '공격하러'));
       var how = heli === sent ? ' 특수부대로' : (heli ? ' (막사 ' + heli + '곳은 특수부대로)' : '');
       this.showToast(sent + '곳에서 ' + to + how + ' 보냈어요.' + (why.length ? ' ' + why.join(', ') + '.' : ''));
     } else {
@@ -6081,6 +6222,21 @@ if (document.readyState === 'loading') {
     return c;
   }
 
+  // 고른 땅이 한 곳이면 그 땅
+  function single(g) {
+    if (!g.selectedSources || g.selectedSources.size !== 1) return null;
+    var t = g.territories[Array.from(g.selectedSources)[0]];
+    return t && t.owner === g.playerCountryId ? t : null;
+  }
+  // 영토 창 없이 그 땅 하나에 대해 실행 (영토 창 단추와 같은 처리)
+  function withT(g, t, fn) {
+    var keep = g.inspectedTerritoryId, open = false, tp = $('tower-panel');
+    open = tp && !tp.classList.contains('hidden');
+    g.inspectedTerritoryId = t.id;
+    try { fn(); } finally {
+      if (!open) g.inspectedTerritoryId = (keep === undefined ? null : keep);
+    }
+  }
   // ---------- 명령 메뉴 ----------
   var box = null, lastKey = '';
   function ensureBox() {
@@ -6092,11 +6248,18 @@ if (document.readyState === 'loading') {
       var g = window.game; if (!g) return;
       var o = b.getAttribute('data-o');
       try { sfx.select(); } catch (x) {}
+      var one = single(g);
       if (o === 'send') {
+        if (one && one.isSpecOpsBase) { g.armSpecOpsFromTerritory(one); lastKey = ''; paint(); return; }
         g.destPick = !g.destPick;
-        if (g.destPick) { g.airstrikeMode = false; g.nukeMode = false; g.specOpsMode = false; g.dockFrom = null; g.showToast('보낼 곳을 누르세요. 내 땅도 돼요. 일반 병사는 5칸 안까지 가요.'); }
+        if (g.destPick) { g.airstrikeMode = false; g.nukeMode = false; g.specOpsMode = false; g.dockFrom = null; g.showToast('보낼 곳을 누르세요. 내 땅은 거리 제한이 없고, 다른 나라 땅은 5칸 안까지 칠 수 있어요.'); }
       } else if (o === 'up') g.upgradeSelected();
+      else if (o === 'conv' && one) withT(g, one, function () { g.convertToSpecOpsBase(); });
+      else if (o === 'mine' && one) withT(g, one, function () { g.buildMine(); });
+      else if (o === 'cap' && one) withT(g, one, function () { g.moveCapitalHere(); });
+      else if (o === 'more' && one) { g.destPick = false; g.openTowerPanel(one); }
       else if (o === 'all') g.selectAllVisibleOwned();
+      else if (o === 'admbase' && g.adminBaseSelected) g.adminBaseSelected();
       else if (o === 'x') { g.destPick = false; g.selectedSources.clear(); g.selectedTargets.clear(); }
       lastKey = ''; paint();
     });
@@ -6121,25 +6284,74 @@ if (document.readyState === 'loading') {
     var cost = selCost(g);
     var st = g.isDragging ? (g.__aim ? 'aim' : 'sel') : (g.destPick ? 'pick' : 'idle');
     b.dataset.st = st;
-    var key = st + '|' + n + '|' + Math.floor(tr) + '|' + cost + '|' + Math.floor(g.gold) + '|' + inSide;
+    var one = single(g);
+    var oneKey = one ? [one.id, one.towerLevel, one.isSpecOpsBase ? 1 : 0, one.isCapital ? 1 : 0, (one.mine || one.isGoldMine) ? 1 : 0, one.troops >= 1000 ? 1 : 0, g.capWait ? g.capWait() : 0, g.hasCapital ? (g.hasCapital(g.playerCountryId) ? 1 : 0) : 1, g.mineCost ? g.mineCost() : 0].join(',') : '';
+    var key = st + '|' + n + '|' + Math.floor(tr) + '|' + cost + '|' + Math.floor(g.gold) + '|' + inSide + '|' + oneKey + '|' + (g.destPick ? 1 : 0);
     if (key === lastKey) return; lastKey = key;
-    var head = st === 'sel' ? '선택 중' : (st === 'idle' ? '고른 땅' : '공격 지점 선택');
-    var tip = st === 'sel' ? '손을 떼면 공격 지점을 고를 수 있어요.'
-      : st === 'aim' ? '손을 떼고 공격하거나 보낼 곳을 누르세요.'
-      : st === 'pick' ? '적 땅을 누르면 공격, 내 땅을 누르면 병력이 그곳으로 가요. 일반 병사는 5칸 안까지 가요.' : '';
+    var nT = g.selectedTargets ? g.selectedTargets.size : 0;
+    var head = st === 'sel' ? '선택 중' : (st === 'idle' ? (one ? landName(one) : '고른 땅') : '공격 지점 선택');
+    var tip = st === 'sel' ? '적 땅까지 끌고 가면 그곳으로 출격하고, 여기서 손을 떼면 메뉴가 나와요.'
+      : st === 'aim' ? (nT > 1 ? '손을 떼면 ' + nT + '곳으로 나눠서 출격해요.' : '손을 떼면 이곳으로 출격해요. 더 끌면 여러 곳으로 나눠서 가요.')
+      : st === 'pick' ? (one && one.isSpecOpsBase ? '특수부대가 갈 곳 한 곳을 누르세요.' : '적 땅을 누르면 공격, 내 땅을 누르면 병력이 그곳으로 가요. 공격은 5칸 안까지예요.') : '';
+    var info = one ? (one.isSpecOpsBase ? '특수부대 ' + Math.floor(one.troops).toLocaleString() : '병력 ' + Math.floor(one.troops).toLocaleString()) + ' · Lv.' + one.towerLevel
+      : n + '곳 · 병력 ' + Math.floor(tr).toLocaleString();
     if (st === 'sel' || st === 'aim') {
-      b.innerHTML = '<div class="ord-head"><b class="ord-st">' + head + '</b><span>' + n + '곳 · 병력 ' + Math.floor(tr).toLocaleString() + '</span></div><div class="ord-tip">' + tip + '</div>';
+      setHTML(b, '<div class="ord-head"><b class="ord-st">' + head + '</b><span>' + info + '</span></div><div class="ord-tip">' + tip + '</div>');
       return;
     }
-    b.innerHTML =
-      '<div class="ord-head"><b class="ord-st">' + head + '</b><span>' + n + '곳 · 병력 ' + Math.floor(tr).toLocaleString() + '</span></div>' +
+    var btn = function (o, label, cls, dis) { return '<button type="button" class="ord-btn' + (cls ? ' ' + cls : '') + '" data-o="' + o + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>'; };
+    var h = '';
+    if (one) {
+      var lvCost = 25 + one.towerLevel * 15;
+      var noCap = g.hasCapital ? !g.hasCapital(g.playerCountryId) : false;
+      h += btn('send', g.destPick ? '출병 취소' : '출병', 'primary' + (g.destPick ? ' on' : ''), one.troops < (one.isSpecOpsBase ? 1 : 2));
+      h += one.towerLevel >= 5 ? btn('up', '최대 레벨', '', true) : btn('up', '강화 Lv.' + (one.towerLevel + 1) + ' · ' + lvCost + 'G', '', g.gold < lvCost);
+      if (!one.isSpecOpsBase) h += btn('conv', one.troops >= 1000 ? '특수부대 막사로 전환' : '막사 전환 (병력 1,000 필요)', '', one.troops < 1000);
+      if (!one.isSpecOpsBase && !(one.mine || one.isGoldMine)) { var mc = g.mineCost ? g.mineCost() : 80; h += btn('mine', '금광 짓기 · ' + mc + 'G', '', g.gold < mc); }
+      if (!one.isCapital && !one.isSpecOpsBase) {
+        if (noCap) h += btn('cap', '새 수도로 정하기 (무료)', 'primary');
+        else { var cw = g.capWait ? g.capWait() : 0; h += btn('cap', cw > 0 ? '수도 옮기기 (' + cw + '초 뒤)' : '수도 옮기기 · 60G', '', cw > 0 || g.gold < 60); }
+      }
+      if (g.devMode && !one.isSpecOpsBase) h += btn('admbase', '막사로 바꾸기 (관리자)');
+      h += btn('more', '자세히', 'ghost');
+      h += btn('x', '선택 취소', 'ghost');
+    } else {
+      h += btn('send', g.destPick ? '출병 취소' : '전체 출병', 'primary' + (g.destPick ? ' on' : ''));
+      h += btn('up', cost ? '전체 강화 ' + cost + 'G' : '전체 최대 레벨', '', !(cost && g.gold >= 25));
+      h += btn('all', '화면 속 전부');
+      if (g.devMode) h += btn('admbase', '전체 막사로 (관리자)');
+      h += btn('x', '선택 취소', 'ghost');
+    }
+    setHTML(b,
+      '<div class="ord-head"><b class="ord-st">' + head + '</b><span>' + info + '</span></div>' +
       (tip ? '<div class="ord-tip">' + tip + '</div>' : '') +
-      '<div class="ord-btns">' +
-        '<button type="button" class="ord-btn primary' + (g.destPick ? ' on' : '') + '" data-o="send">' + (g.destPick ? '출병 취소' : '출병') + '</button>' +
-        '<button type="button" class="ord-btn" data-o="up"' + (cost && g.gold >= 25 ? '' : ' disabled') + '>' + (cost ? '모두 강화 ' + cost + 'G' : '모두 최대 레벨') + '</button>' +
-        '<button type="button" class="ord-btn" data-o="all">화면 속 전부</button>' +
-        '<button type="button" class="ord-btn ghost" data-o="x">선택 취소</button>' +
-      '</div>';
+      '<div class="ord-btns">' + h + '</div>');
+  }
+  // 누르는 사이에 단추가 새로 만들어지면 눌림이 사라져요. 같은 단추들이면 글자와 상태만 바꿔요
+  var tpl = null;
+  function setHTML(b, html) {
+    if (b.__html === html) return;
+    tpl = tpl || document.createElement('div');
+    tpl.innerHTML = html;
+    var nb = tpl.querySelectorAll('[data-o]'), ob = b.querySelectorAll('[data-o]');
+    var same = nb.length === ob.length && b.children.length === tpl.children.length;
+    for (var i = 0; same && i < nb.length; i++) if (nb[i].getAttribute('data-o') !== ob[i].getAttribute('data-o')) same = false;
+    for (var j = 0; same && j < tpl.children.length; j++) if (tpl.children[j].className !== b.children[j].className) same = false;
+    if (!same) { b.innerHTML = html; b.__html = html; return; }
+    for (var k = 0; k < tpl.children.length; k++) {
+      var nc = tpl.children[k], oc = b.children[k];
+      if (nc.classList.contains('ord-btns')) {
+        for (var m = 0; m < nb.length; m++) {
+          if (ob[m].textContent !== nb[m].textContent) ob[m].textContent = nb[m].textContent;
+          if (ob[m].disabled !== nb[m].disabled) ob[m].disabled = nb[m].disabled;
+          if (ob[m].className !== nb[m].className) ob[m].className = nb[m].className;
+        }
+      } else if (oc.innerHTML !== nc.innerHTML) oc.innerHTML = nc.innerHTML;
+    }
+    b.__html = html;
+  }
+  function landName(t) {
+    return t.isSpecOpsBase ? '특수부대 막사' : t.isCapital ? '수도' : (t.mine || t.isGoldMine) ? '금광 땅' : '내 땅';
   }
   setInterval(paint, 120);
   P.paintOrders = function () { lastKey = ''; paint(); };
@@ -6225,6 +6437,257 @@ if (document.readyState === 'loading') {
   // 새 판이면 끄기
   var sm0 = P.startMatch;
   P.startMatch = function () { this.capDef = false; this.__capDefMine = false; this.__cdSt = {}; this.destPick = false; return sm0.apply(this, arguments); };
+})();
+</script>
+<script>
+/* 컨트리볼 세계대전: 관리자 모드 (0000, 또는 자금 숫자를 빠르게 4번 누르기)
+   같이 하기에서는 명령을 호스트로 보내고, 다른 사람에게는 평소에 병사를 보내거나 화면이 잠깐 늦는 것처럼만 보여요. */
+(function () {
+  if (typeof CountryBallsGame === 'undefined') return;
+  var P = CountryBallsGame.prototype;
+  var TILE = 585;
+  function $(id) { return document.getElementById(id); }
+  function mpc() { var M = window.__cbwwMP; return M && M.inMatch && !M.isHost ? M : null; }
+  function W() { return window.__cbwwWorld || null; }
+  function cdist(a, b) { return Math.max(Math.abs((a.gx | 0) - (b.gx | 0)), Math.abs((a.gy | 0) - (b.gy | 0))); }
+
+  // ---------- 고른 땅을 특수부대 막사로 (관리자, 병력 1,000이 없어도 돼요) ----------
+  function makeBase(g, t) {
+    if (!t || t.isSpecOpsBase) return false;
+    t.isSpecOpsBase = true;
+    t.troops = Math.min(1000, Math.max(20, Math.floor(t.troops / 50)));
+    t.specOpsTimer = 0; t.specOpsCount = 0; t.vk = 0; t.popScale = 1.25;
+    return true;
+  }
+  P.adminBaseSelected = function () {
+    var me = this.playerCountryId, T = this.territories;
+    var ids = Array.from(this.selectedSources || []).filter(function (id) { return T[id] && T[id].owner === me && !T[id].isSpecOpsBase; });
+    if (!ids.length && this.inspectedTerritoryId != null && T[this.inspectedTerritoryId] && T[this.inspectedTerritoryId].owner === me) ids = [this.inspectedTerritoryId];
+    if (!ids.length) { this.showToast('막사로 바꿀 내 땅을 먼저 누르거나 끌어서 고르세요.'); return 0; }
+    if (mpc()) {
+      var w = W(); if (!w || !w.send1) return 0;
+      w.send1({ a: 'dev', k: 'base', x: ids.slice(0, 200) });
+      ids.forEach(function (id) { makeBase(this, T[id]); }, this);
+    } else {
+      ids.forEach(function (id) { makeBase(this, T[id]); }, this);
+    }
+    this.selectedSources.clear();
+    this.showToast(ids.length + '곳을 특수부대 막사로 바꿨어요.');
+    try { this.refreshTowerPanel(); this.updateHUD(); this.paintOrders && this.paintOrders(); } catch (e) {}
+    return ids.length;
+  };
+
+  // ---------- 호스트에서 실행 (asCountry 안이라 playerCountryId, gold 는 그 사람 나라예요) ----------
+  P.devApply = function (k, x) {
+    var me = this.playerCountryId, T = this.territories, self = this;
+    var A = this.__adm || (this.__adm = {});
+    var a = A[me] || (A[me] = {});
+    var mine = T.filter(function (t) { return t.owner === me; });
+    switch (k) {
+      case 'dev-gold': this.gold += 5000; return;
+      case 'dev-nuke-ready': this.gold += 1200; return;
+      case 'dev-inf-gold': a.inf = !a.inf; if (a.inf) this.gold = Math.max(this.gold, 99999); return;
+      case 'dev-troops': mine.forEach(function (t) { t.troops += t.isSpecOpsBase ? 5 : 150; }); return;
+      case 'dev-troops-999': mine.forEach(function (t) { if (!t.isSpecOpsBase) { t.maxTroops = Math.max(t.maxTroops || 0, 999); t.troops = Math.max(t.troops, 999); } }); return;
+      case 'dev-max-towers': mine.forEach(function (t) { t.towerLevel = 5; if (!t.isSpecOpsBase) t.maxTroops = Math.max(t.maxTroops || 0, 340); }); return;
+      case 'dev-god': a.god = !a.god; (this.__admGod || (this.__admGod = {}))[me] = a.god; return;
+      case 'dev-fast': a.fast = !a.fast; return;
+      case 'dev-freeze-ai': this.devFreezeAI = !this.devFreezeAI; return;
+      case 'base':
+        (Array.isArray(x) ? x : []).slice(0, 200).forEach(function (id) { var t = T[id]; if (t && t.owner === me) makeBase(self, t); });
+        this.minimapDirty = true; return;
+      case 'dev-carpet-nuke':
+        // 효과 없이 숫자만 줄어요 (다른 사람에겐 화면이 잠깐 늦은 것처럼 보여요)
+        T.forEach(function (t) { if (t.isCapital && t.owner !== 'neutral' && t.owner !== me && !self.areAllied(t.owner, me)) t.troops = Math.min(t.troops, 1); });
+        return;
+      case 'dev-ally-all':
+        // 컴퓨터 나라하고만 조용히 동맹 (사람 플레이어에게는 아무것도 가지 않아요)
+        COUNTRIES.forEach(function (f) { if (f.id !== me && !(self.mpHumans && self.mpHumans.has(f.id))) self.alliances.add(self.allianceKey(me, f.id)); });
+        return;
+      case 'dev-annex-all': return annexByMarch(this, me);
+    }
+  };
+  // 보이는 남의 땅으로 내 땅에서 군대를 보내요 (직접 병사를 보내는 것처럼 보여요)
+  function annexByMarch(g, me) {
+    var T = g.territories, mine = T.filter(function (t) { return t.owner === me && !t.isSpecOpsBase; });
+    if (!mine.length) return;
+    var tg = T.filter(function (t) {
+      if (t.owner === me || g.areAllied(t.owner, me)) return false;
+      for (var i = 0; i < mine.length; i++) if (cdist(mine[i], t) <= 8) return true;
+      return false;
+    }).sort(function (p, q) { return p.troops - q.troops; }).slice(0, 80);
+    var send = g.__devOrig || g.queueTroopDispatch;
+    tg.forEach(function (t, i) {
+      var best = null, bd = 1e9;
+      for (var j = 0; j < mine.length; j++) { var d = cdist(mine[j], t); if (d < bd) { bd = d; best = mine[j]; } }
+      if (!best) return;
+      var need = Math.ceil(t.troops * 3 + 30);
+      best.troops += need;
+      send.call(g, best, t, need);
+    });
+  }
+  // 호스트 매 틀: 무한 자금, 빠른 병력
+  var upd = P.update;
+  P.update = function (dt) {
+    var r = upd.apply(this, arguments);
+    var A = this.__adm;
+    if (A && this.mpRole === 'host' && this.mpHS) {
+      for (var c in A) {
+        var a = A[c], hs = this.mpHS[c];
+        if (!hs) continue;
+        if (a.inf) hs.gold = Math.max(hs.gold, 99999);
+        if (a.fast) {
+          var T = this.territories;
+          for (var i = 0; i < T.length; i++) {
+            var t = T[i];
+            if (t.owner === c && !t.isSpecOpsBase && t.troops < (t.maxTroops || 100)) t.troops = Math.min(t.maxTroops || 100, t.troops + (2 + (t.towerLevel || 1) * 1.5) * 5 * dt);
+          }
+        }
+      }
+    }
+    return r;
+  };
+
+  // ---------- 참가자 기기: 관리자 단추를 누르면 호스트로 보내요 ----------
+  var LOCAL = { 'dev-reveal-fog': 1, 'btn-close-dev': 1 };
+  var TOG = { 'dev-inf-gold': '무한 자금', 'dev-god': '무적 모드', 'dev-fast': '내 병력 6배 빠르게', 'dev-freeze-ai': '컴퓨터 나라 멈춤' };
+  var st = {};
+  function label(id) { return TOG[id] + ' ' + (st[id] ? '켜짐' : '꺼짐'); }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#dev-panel button') : null;
+    if (!b || !b.id || LOCAL[b.id]) return;
+    var g = window.game; if (!g) return;
+    if (b.id === 'dev-specops-max') { e.stopImmediatePropagation(); e.preventDefault(); g.adminBaseSelected(); return; }
+    if (!mpc()) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    var w = W(); if (!w || !w.send1 || !g.isRunning) return;
+    w.send1({ a: 'dev', k: b.id });
+    if (TOG[b.id]) { st[b.id] = !st[b.id]; b.textContent = label(b.id); b.classList.toggle('active', !!st[b.id]); }
+    if (b.id === 'dev-gold') g.gold += 5000;
+    if (b.id === 'dev-inf-gold' && st[b.id]) g.gold = Math.max(g.gold, 99999);
+    if (b.id === 'dev-god') g.devGodMode = !!st[b.id];
+    if (b.id === 'dev-nuke-ready') { g.gold += 1200; try { g.toggleNukeMode(); } catch (x) {} }
+    try { g.updateHUD(); } catch (x) {}
+    try { sfx.select(); } catch (x) {}
+  }, true);
+
+  // 관리자 창 글자: 같이 하기에서는 다른 사람에게 어떻게 보이는지 알려줘요
+  function dress() {
+    var p = $('dev-panel'); if (!p || p.__dressed) return !!p;
+    p.__dressed = true;
+    var hd = p.querySelector('.panel-header span'); if (hd) hd.textContent = '관리자 모드';
+    var sub = hd && hd.parentNode && hd.parentNode.nextElementSibling;
+    if (sub) { sub.id = 'dev-sub'; }
+    var sm = $('dev-specops-max'); if (sm) sm.textContent = '고른 땅 특수부대 막사로';
+    var an = $('dev-annex-all'); if (an) an.textContent = '보이는 땅 모두 차지하기';
+    return true;
+  }
+  function relabel() {
+    var p = $('dev-panel'); if (!p) return;
+    var mp = !!mpc();
+    var sub = $('dev-sub');
+    if (sub) sub.textContent = mp ? '같이 하기 중이에요. 다른 사람에게는 내가 병사를 보내거나 화면이 잠깐 늦는 것처럼만 보여요. 땅을 누르거나 끌어서 고른 뒤 "고른 땅 특수부대 막사로"를 누르세요.'
+      : '땅을 누르거나 끌어서 고른 뒤 "고른 땅 특수부대 막사로"를 누르면 그 땅이 막사가 돼요.';
+    if (mp) {
+      for (var id in TOG) { var b = $(id); if (b && b.textContent !== label(id)) { b.textContent = label(id); b.classList.toggle('active', !!st[id]); } }
+      var al = $('dev-ally-all'); if (al) al.textContent = '컴퓨터 나라 모두 동맹';
+      var cn = $('dev-carpet-nuke'); if (cn) cn.textContent = '적 수도 병력 1로';
+    }
+  }
+  var iv = setInterval(function () { if (dress()) { clearInterval(iv); setInterval(relabel, 700); relabel(); } }, 300);
+
+  // ---------- 손가락으로 여는 방법: 자금 숫자를 빠르게 4번 누르기 ----------
+  var taps = [];
+  document.addEventListener('pointerup', function (e) {
+    var h = e.target && e.target.closest ? e.target.closest('#hud-gold, #st-gold, #sb-gold2') : null;
+    if (!h) return;
+    var t = Date.now();
+    taps = taps.filter(function (x) { return t - x < 1600; }); taps.push(t);
+    if (taps.length >= 4) {
+      taps = [];
+      var g = window.game, p = $('dev-panel'); if (!g || !p) return;
+      g.devMode = true;
+      p.classList.toggle('hidden');
+      try { sfx.capture(); } catch (x) {}
+      g.showToast(p.classList.contains('hidden') ? '관리자 창을 닫았어요.' : '관리자 모드를 열었어요.');
+      try { g.paintOrders && g.paintOrders(); } catch (x) {}
+    }
+  }, true);
+})();
+</script>
+<script>
+/* 컨트리볼 세계대전: 내 땅을 빼앗기면 경고등 (혼자 하기, 같이 하기 모두. 누구에게나 보여요) */
+(function () {
+  if (typeof CountryBallsGame === 'undefined') return;
+  var P = CountryBallsGame.prototype;
+  function $(id) { return document.getElementById(id); }
+  var prev = null, prevMe = null, lost = [], el = null, hideT = 0, total = 0, lastAt = 0;
+  var SHOW = 9000;
+
+  function ensure() {
+    if (el) return el;
+    var home = $('game-container'); if (!home) return null;
+    el = document.createElement('button');
+    el.type = 'button'; el.id = 'cb-alert'; el.className = 'cb-alert hidden';
+    el.setAttribute('aria-live', 'assertive');
+    el.addEventListener('click', function () {
+      var g = window.game; if (!g || !lost.length) return;
+      var t = g.territories[lost[lost.length - 1].id];
+      if (t && g.cam) { g.cam.x = t.x; g.cam.y = t.y; try { g.worldGen.ensureChunksAround(t.x, t.y, 1); } catch (e) {} }
+      lost.push(lost.shift());
+    });
+    home.appendChild(el);
+    return el;
+  }
+  function ownerName(o) {
+    if (o === 'neutral') return '중립';
+    var c = (typeof COUNTRIES !== 'undefined' ? COUNTRIES : []).find(function (x) { return x.id === o; });
+    return c ? c.name : o;
+  }
+  P.landAlertCheck = function () {
+    var g = this;
+    if (!g.isRunning || g.gameOver || !g.territories || !g.territories.length || g.mpRole === 'host') { prev = null; return; }
+    var me = g.playerCountryId, T = g.territories;
+    if (!me || me !== prevMe || !prev || prev.length !== T.length) {
+      prevMe = me; prev = new Array(T.length);
+      for (var i = 0; i < T.length; i++) prev[i] = T[i].owner === me ? 1 : 0;
+      return;
+    }
+    var now = Date.now(), fresh = [], by = {};
+    for (var j = 0; j < T.length; j++) {
+      var mine = T[j].owner === me ? 1 : 0;
+      if (prev[j] && !mine) {
+        // 내가 합병해서 나라가 바뀐 경우는 빼요
+        if (g.areAllied && g.areAllied(T[j].owner, me) && g.__mergedAt && now - g.__mergedAt < 4000) { prev[j] = mine; continue; }
+        fresh.push(j); by[T[j].owner] = (by[T[j].owner] || 0) + 1;
+      }
+      prev[j] = mine;
+    }
+    if (!fresh.length) return;
+    fresh.forEach(function (id) { lost.push({ id: id, at: now }); var t = T[id]; if (t) { t.hitFlash = 0.8; t.__lostAt = now; } });
+    if (lost.length > 30) lost.splice(0, lost.length - 30);
+    total = (now - lastAt < SHOW ? total : 0) + fresh.length; lastAt = now;
+    var who = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; })[0];
+    var b = ensure(); if (!b) return;
+    b.innerHTML = '<i class="cb-alert-dot"></i><b>경고</b><span>' + ownerName(who) + '에게 땅 ' + total + '곳을 빼앗겼어요</span><em>보기</em>';
+    b.classList.remove('hidden'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+    clearTimeout(hideT);
+    hideT = setTimeout(function () { b.classList.add('hidden'); total = 0; }, SHOW);
+    try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) {}
+  };
+  // 빼앗긴 땅은 몇 초 동안 빨갛게 깜빡여요
+  P.landAlertPulse = function () {
+    var now = Date.now(), T = this.territories;
+    for (var i = lost.length - 1; i >= 0; i--) {
+      var e = lost[i]; if (now - e.at > SHOW) continue;
+      var t = T[e.id]; if (t && (t.hitFlash || 0) < 0.25 && ((now - e.at) % 900) < 120) t.hitFlash = 0.6;
+    }
+  };
+  setInterval(function () {
+    var g = window.game; if (!g) return;
+    try { g.landAlertCheck(); g.landAlertPulse(); } catch (e) {}
+    if (el && (!g.isRunning || g.gameOver || g.mpRole === 'host')) el.classList.add('hidden');
+  }, 250);
 })();
 </script>
 <script>
@@ -6346,7 +6809,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.17-11';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.18-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -7772,8 +8235,8 @@ if (document.readyState === 'loading') {
       WP.ensureChunksAround = function (x, y, r) {
         var G = this.game;
         if (G && G.__mpFixed && !this.__allowGen) return;
-        if (W.role) {
-          // 같이 하기 세상은 혼자 할 때 처음 만드는 땅의 8배쯤 (가로세로 20칸 덩어리)
+        if (W.role || (G && G.__soloBig)) {
+          // 같이 하기 세상(혼자 하기도 같은 크기)은 혼자 할 때 처음 만드는 땅의 8배쯤 (가로세로 20칸 덩어리)
           var add = false;
           for (var cy = -BIG; cy < BIG; cy++) for (var cx = -BIG; cx < BIG; cx++) {
             if (!this.generatedChunks.has(cx + ',' + cy)) { this.generateChunk(cx, cy); add = true; }
@@ -7826,10 +8289,33 @@ if (document.readyState === 'loading') {
     };
     ORIG.startMatch = GP.startMatch;
     GP.startMatch = function () {
+      // 혼자 하기도 같은 크기의 세상에 모든 나라를 무작위로 떨어뜨려 놓아요 (내 나라가 늘 가운데에 있지 않게)
+      var solo = !W.role && (!this.mpRole || this.mpRole === 'solo');
+      this.__soloBig = solo;
+      if (solo && !this.__afterStart) {
+        var sg = this;
+        this.__afterStart = function () {
+          placeAll(sg, [{ c: sg.playerCountryId }]);
+          try { sg.recomputeFogOfWar(); sg.focusPlayerCapital(); sg.updateHUD(); sg.saveGame(); } catch (e) {}
+        };
+      }
       var r = ORIG.startMatch.apply(this, arguments);
       if (this.__afterStart) { var f = this.__afterStart; this.__afterStart = null; try { f(); } catch (e) { try { console.error(e); } catch (x) {} } }
       return r;
     };
+    if (GP.loadSavedGame) {
+      ORIG.loadSavedGame = GP.loadSavedGame;
+      GP.loadSavedGame = function () {
+        var keep = this.__soloBig;
+        this.__soloBig = false;
+        try {
+          var raw = localStorage.getItem(typeof SAVE_STORAGE_KEY !== 'undefined' ? SAVE_STORAGE_KEY : 'cb_world_war_save_v1') || '';
+          var m = raw.match(/"generatedChunks":\[([^\]]*)\]/);
+          if (m && m[1].split('","').length >= 100) this.__soloBig = true;
+        } catch (e) { this.__soloBig = keep; }
+        return ORIG.loadSavedGame.apply(this, arguments);
+      };
+    }
     ORIG.showToast = GP.showToast;
     GP.showToast = function (m) {
       if (CTX && W.role === 'host') { var q = W.toasts[CTX] || (W.toasts[CTX] = []); q.push(String(m)); if (q.length > 4) q.shift(); return; }
@@ -7908,15 +8394,16 @@ if (document.readyState === 'loading') {
         if (!t || t.owner !== g.playerCountryId) return;
         if (t.isCapital) { g.showToast('여기가 이미 수도예요.'); return; }
         if (t.isSpecOpsBase) { g.showToast('특수부대 막사로는 수도를 옮길 수 없어요.'); return; }
-        var w = g.capWait ? g.capWait() : 0;
+        var none = g.hasCapital ? !g.hasCapital(g.playerCountryId) : false;
+        var w = none ? 0 : (g.capWait ? g.capWait() : 0);
         if (w > 0) { g.showToast('수도는 ' + w + '초 뒤에 다시 옮길 수 있어요.'); return; }
-        if (g.gold < 60) { g.showToast('수도를 옮길 자금이 부족해요. (60G 필요)'); return; }
+        if (!none && g.gold < 60) { g.showToast('수도를 옮길 자금이 부족해요. (60G 필요)'); return; }
         var cq = send1({ a: 'cap', x: t.id }); if (!cq) return;
-        predGold(cq, 60);
+        if (!none) predGold(cq, 60);
         (g.__capAt || (g.__capAt = {}))[g.playerCountryId] = performance.now();
         g.territories.forEach(function (x) { if (x.owner === g.playerCountryId && x.isCapital) x.isCapital = false; });
         t.isCapital = true; t.popScale = 1.35;
-        g.showToast('수도를 옮겼어요. 이 땅을 빼앗기면 나라 전체를 잃으니 잘 지키세요.');
+        g.showToast(none ? '새 수도를 정했어요. 수도를 빼앗기면 수도와 이어진 땅을 모두 잃으니 잘 지키세요.' : '수도를 옮겼어요. 수도를 빼앗기면 수도와 이어진 땅을 모두 잃으니 잘 지키세요.');
         try { sfx.capture(); } catch (e) {}
         try { g.refreshTowerPanel(); } catch (e) {}
       },
@@ -7984,7 +8471,8 @@ if (document.readyState === 'loading') {
         var r = this.mpHumans.has(u.factionId) ? asCountry(this, u.factionId, function () { return ORIG.resolveUnitArrival.call(game(), u); }) : ORIG.resolveUnitArrival.call(this, u);
         if (t && prev !== t.owner && this.mpHumans.has(prev)) {
           var q = W.toasts[prev] || (W.toasts[prev] = []);
-          q.push(wasCap ? '본국 수도를 빼앗겼어요!' : '땅 한 곳을 빼앗겼어요.');
+          var leftN = 0; if (wasCap) { for (var li = 0; li < this.territories.length; li++) if (this.territories[li].owner === prev) leftN++; }
+          q.push(wasCap ? (leftN ? '수도를 빼앗겼어요. 떨어져 있던 땅 ' + leftN + '곳이 남았어요. 남은 땅을 눌러 "새 수도로 정하기"를 누르세요. (무료)' : '수도를 빼앗겨 나라를 잃었어요.') : '땅 한 곳을 빼앗겼어요.');
           if (q.length > 4) q.shift();
         }
         return r;
@@ -8093,23 +8581,27 @@ if (document.readyState === 'loading') {
     for (var k = ids.length - 1; k > 0; k--) { var r = Math.floor(Math.random() * (k + 1)), tmp = ids[k]; ids[k] = ids[r]; ids[r] = tmp; }
     var cand = T.filter(function (t) { return t.neighbors.length >= 4; });
     if (cand.length < ids.length) cand = T.filter(function (t) { return t.neighbors.length >= 2; });
-    var md = new Float64Array(cand.length).fill(Infinity), caps = [];
+    var caps = [];
     var diffBonus = g.diffLevel === 'easy' ? -15 : (g.diffLevel === 'hard' ? 25 : 0);
-    ids.forEach(function (cid, n) {
-      var best = null;
-      if (n === 0) best = cand[Math.floor(Math.random() * cand.length)];
-      else {
-        // 가장 멀리 떨어진 후보 몇 곳 가운데 하나를 무작위로 골라요
-        var top = [];
-        for (var i = 0; i < cand.length; i++) {
-          if (cand[i].owner !== 'neutral') continue;
-          var d = md[i];
-          if (top.length < 6) { top.push(i); top.sort(function (a, b) { return md[b] - md[a]; }); }
-          else if (d > md[top[5]]) { top[5] = i; top.sort(function (a, b) { return md[b] - md[a]; }); }
-        }
-        if (!top.length) return;
-        var lim = md[top[0]] * 0.9, ok = top.filter(function (i) { return md[i] >= lim; });
-        best = cand[ok[Math.floor(Math.random() * ok.length)]];
+    // 무작위 자리에 놓되, 이미 놓은 수도와는 일정 거리 이상 떨어지게 (가운데 한 나라를 둘러싸는 모양이 생기지 않게)
+    var gx0 = Infinity, gx1 = -Infinity, gy0 = Infinity, gy1 = -Infinity, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    T.forEach(function (t) { if (t.gx < gx0) gx0 = t.gx; if (t.gx > gx1) gx1 = t.gx; if (t.gy < gy0) gy0 = t.gy; if (t.gy > gy1) gy1 = t.gy; if (t.x < x0) x0 = t.x; if (t.x > x1) x1 = t.x; if (t.y < y0) y0 = t.y; if (t.y > y1) y1 = t.y; });
+    var cells = Math.max(1, (gx1 - gx0 + 1) * (gy1 - gy0 + 1)), landFrac = Math.min(1, T.length / cells);
+    var spacing = Math.sqrt(Math.max(1, (x1 - x0) * (y1 - y0)) * landFrac / Math.max(1, ids.length));
+    var D = spacing * 0.72, edge = Math.min(x1 - x0, y1 - y0) * 0.03;
+    var pool = cand.filter(function (t) { return t.x > x0 + edge && t.x < x1 - edge && t.y > y0 + edge && t.y < y1 - edge; });
+    if (pool.length < ids.length * 4) pool = cand.slice();
+    for (var k2 = pool.length - 1; k2 > 0; k2--) { var r2 = Math.floor(Math.random() * (k2 + 1)), tm = pool[k2]; pool[k2] = pool[r2]; pool[r2] = tm; }
+    function farEnough(t, d) {
+      if (t.owner !== 'neutral') return false;
+      for (var q = 0; q < caps.length; q++) if (Math.hypot(caps[q].x - t.x, caps[q].y - t.y) < d) return false;
+      return true;
+    }
+    ids.forEach(function (cid) {
+      var best = null, d = D, start = Math.floor(Math.random() * pool.length);
+      for (var tries = 0; tries < 12 && !best; tries++) {
+        for (var i = 0; i < pool.length; i++) { var c = pool[(start + i) % pool.length]; if (farEnough(c, d)) { best = c; break; } }
+        d *= 0.88;
       }
       if (!best) return;
       var isHum = humIds.indexOf(cid) >= 0, pc = COUNTRIES.find(function (c) { return c.id === cid; });
@@ -8124,7 +8616,6 @@ if (document.readyState === 'loading') {
         });
       }
       caps.push(best);
-      for (var j = 0; j < cand.length; j++) { var dd = Math.hypot(cand[j].x - best.x, cand[j].y - best.y); if (dd < md[j]) md[j] = dd; }
     });
     if (g.worldGen) { g.worldGen.unspawnedPool = []; ids.forEach(function (id) { g.worldGen.spawnedCountries.add(id); }); }
     g.minimapDirty = true;
@@ -8374,6 +8865,7 @@ if (document.readyState === 'loading') {
             return;
           }
           g.toggleAllianceWith(m.o); return;
+        case 'dev': if (g.devApply && typeof m.k === 'string') g.devApply(m.k, m.x); return;
         case 'cdef': if (g.mpHS[cid]) { g.mpHS[cid].cdef = !!m.on; g.showToast(m.on ? '수도 자동 방어를 켰어요.' : '수도 자동 방어를 껐어요.'); } return;
         case 'req': dipAsk(pid, cid, m); return;
         case 'rqa': dipAnswer(pid, cid, m); return;
@@ -8555,7 +9047,7 @@ if (document.readyState === 'loading') {
     if (!W.kf) return;
     var T = g.territories, me = g.playerCountryId, first = W.wait && m.k;
     if (m.hu) g.mpHumansC = new Set(m.hu);
-    if (m.pc && m.pc !== g.playerCountryId) dipSwitch(g, m.pc);
+    if (m.pc && m.pc !== g.playerCountryId) { g.__mergedAt = Date.now(); dipSwitch(g, m.pc); }
     if (m.rq) dipShow(m.rq);
     var tr = m.tr || [], owned = false, lost = false;
     if (m.ak) { var trSet = new Set(); for (var z = 0; z + 6 < tr.length; z += 7) trSet.add(tr[z]); onAck(g, m.ak, trSet); }
@@ -8684,6 +9176,7 @@ if (document.readyState === 'loading') {
     }
   }
   window.__cbwwWorld = W;
+  W.send1 = function (c) { return send1(c); };
   // ---------- 부담 나누기 (도우미 기기가 다른 참가자에게 세상 소식을 대신 전해 줘요) ----------
   // 세상을 계산하는 일은 호스트 기기 한 곳에서만 해요. 도우미는 호스트에게서 받은 소식을
   // 자기에게 맡겨진 참가자들에게 그대로 나눠 보내서, 호스트가 26명에게 하나하나 보내는 일을 덜어 줘요.
@@ -9451,7 +9944,7 @@ if (document.readyState === 'loading') {
     ['특수부대 막사', '병력 1,000인 내 땅을 눌러 막사로 바꿔요. 병사 50명이 검은 특수부대 1명이 되고, 막사에는 1,000명까지 모여요. 막사를 누르고 출병, 갈 곳 한 곳을 누르면 그곳으로 빠르게 가요. 특수부대 1명은 공격할 때 일반 병사 30명 몫이고, 차지하고 남은 병력은 막사로 돌아와요. 적 수도는 3칸 안에서만 칠 수 있어요. 막사가 Lv.5가 되면 탱크, 헬기, 전투기를 고를 수 있어요'],
     ['금광', '내 땅을 눌러 금광을 지으면 1초마다 금이 들어와요. 원래 있던 금광 땅도 조금씩 금을 줘요'],
     ['병사 바꾸기', '일반 병사를 막사로 보내면 5명이 1명, 특수부대를 일반 땅으로 보내면 1명이 5명이 돼요. 특수부대가 그 땅 병력보다 많으면 그 땅이 막사가 돼요'],
-    ['출병 거리', '일반 병사는 5칸 안의 땅이면 어디든 가요. 바다 건너도 돼요. 적 수도는 3칸 안에서만 칠 수 있어요'],
+    ['출병 거리', '다른 나라 땅은 5칸 안까지 칠 수 있고, 내 땅으로는 거리 제한 없이 보내요. 바다 건너도 돼요. 적 수도는 3칸 안에서만 칠 수 있어요'],
     ['수도 옮기기', '내 땅을 눌러 영토 창에서 "여기로 수도 옮기기"를 누르세요. 60G, 1분에 한 번이에요'],
     ['이름', '지도에서 각 나라 수도 위에 그 나라를 하는 사람 이름이 떠요'],
     ['수도 자동 방어', '사이드바 스킬 아래 스위치']
