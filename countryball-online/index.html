@@ -1319,8 +1319,8 @@
         .cb-orders { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif; color: #fff; }
         .cb-orders.hidden { display: none !important; }
         .cb-orders:not(.in-side) {
-            position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40;
-            width: min(460px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 18px;
+            position: absolute; left: 50%; top: calc(62px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translateX(-50%); z-index: 41;
+            width: min(520px, calc(100% - 24px)); box-sizing: border-box; padding: 10px 12px; border-radius: 18px;
             background: rgba(28, 28, 30, 0.9); border: 1px solid rgba(84, 84, 88, 0.55);
             -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
             box-shadow: 0 10px 30px rgba(0,0,0,0.45);
@@ -1329,7 +1329,9 @@
         .ord-head b { font-size: 16px; font-weight: 700; color: #fff; }
         .ord-head span { font-size: 14px; font-weight: 600; color: rgba(235,235,245,0.78); font-variant-numeric: tabular-nums; }
         .ord-tip { font-size: 13px; line-height: 1.4; color: #ffd60a; margin: 0 0 8px; }
-        .ord-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .ord-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        body.ord-on #toast-banner { top: calc(172px + env(safe-area-inset-top, 0px)); }
+        @media (max-width: 460px) { .ord-btns { grid-template-columns: 1fr 1fr; } body.ord-on #toast-banner { top: calc(222px + env(safe-area-inset-top, 0px)); } }
         .ord-btn { font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 8px 10px; border-radius: 12px; border: 0; cursor: pointer;
             background: #3a3a3c; color: #fff; touch-action: manipulation; }
         .ord-btn.primary { background: #0a84ff; }
@@ -1337,7 +1339,7 @@
         .ord-btn.ghost { background: transparent; color: rgba(235,235,245,0.78); box-shadow: inset 0 0 0 1px rgba(84,84,88,0.8); }
         .ord-btn:disabled { opacity: 0.45; cursor: default; }
         .ord-btn:active:not(:disabled) { opacity: 0.7; }
-        @media (max-height: 520px) { .cb-orders:not(.in-side) { padding: 8px 10px; } .ord-btns { grid-template-columns: repeat(4, 1fr); } .ord-btn { min-height: 38px; font-size: 13px; } }
+        @media (max-height: 520px) { .cb-orders:not(.in-side) { padding: 8px 10px; top: calc(54px + env(safe-area-inset-top, 0px)); } .ord-head { margin-bottom: 4px; } .ord-btns { grid-template-columns: repeat(4, 1fr); } .ord-btn { min-height: 38px; font-size: 13px; } body.ord-on #toast-banner { top: calc(146px + env(safe-area-inset-top, 0px)); } }
         /* ---- 수도 자동 방어 스위치 ---- */
         .sb-tog { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(84,84,88,0.55); }
         .sb-tog b { display: block; font-size: 14px; font-weight: 600; color: #fff; }
@@ -3793,7 +3795,7 @@ class CountryBallsGame {
                 if (hover.owner === this.playerCountryId && this.selectedTargets.size === 0 && !this.selectedSources.has(hover.id) && hover.troops >= 2 && !hover.isSpecOpsBase) {
                     this.selectedSources.add(hover.id);
                     sfx.select();
-                } else if (!this.selectedSources.has(hover.id)) {
+                } else if (this.selectedTargets.size > 0 && !this.selectedSources.has(hover.id)) {
                     if (!this.selectedTargets.has(hover.id)) {
                         this.selectedTargets.add(hover.id);
                         sfx.select();
@@ -3834,6 +3836,8 @@ class CountryBallsGame {
                 const clickedId = Array.from(this.selectedSources)[0];
                 this.openTowerPanel(this.territories[clickedId]);
                 this.selectedSources.clear();
+            } else if (this.selectedTargets.size === 1 && this.sendSelectedTo) {
+                this.sendSelectedTo(this.territories[Array.from(this.selectedTargets)[0]]);
             } else if (this.selectedTargets.size > 0) {
                 const targetIds = Array.from(this.selectedTargets);
                 const targetCount = targetIds.length;
@@ -5114,11 +5118,14 @@ if (document.readyState === 'loading') {
 }
 </script>
 <script>
-/* 컨트리볼 세계대전: 특수부대 막사와 부두 */
+/* 컨트리볼 세계대전: 특수부대 막사와 출병 거리 (부두는 없앴어요) */
 (function () {
   if (typeof CountryBallsGame === 'undefined') return;
   var P = CountryBallsGame.prototype;
-  var NEED = 1000;      // 막사, 부두, 바다 건너기에 필요한 병력
+  var NEED = 1000;      // 막사로 바꾸는 데 필요한 병력
+  var RANGE = 5;        // 일반 병사가 갈 수 있는 거리(칸)
+  var CAPR = 3;         // 적 수도를 칠 수 있는 거리(칸)
+  function gd(a, b) { return Math.max(Math.abs(a.gx - b.gx), Math.abs(a.gy - b.gy)); }
 
   function $(id) { return document.getElementById(id); }
   function me(g) { return g.playerCountryId; }
@@ -5181,46 +5188,24 @@ if (document.readyState === 'loading') {
   }
   function resetCache(g) { g.__routes = null; g.__lm = null; g.__coast = null; }
 
-  // 바다 건너 보내기 검사. 막히면 이유 문장을 돌려줌
-  P.seaRule = function (src, target) {
-    if (!src || !target) return '';
-    if (src.isSpecOpsBase) return '';
-    var lm = land(this);
-    if (lm[src.id] === lm[target.id]) return '';
-    var R = routes(this), T = this.territories, ok = false;
-    for (var i = 0; i < R.length && !ok; i++) {
-      var a = T[R[i][0]], b = T[R[i][1]];
-      if (lm[a.id] === lm[src.id] && a.owner === me(this) && lm[b.id] === lm[target.id]) ok = true;
-      else if (lm[b.id] === lm[src.id] && b.owner === me(this) && lm[a.id] === lm[target.id]) ok = true;
-    }
-    if (!ok) return '바다 건너는 양쪽 바닷가에 부두를 지어야 갈 수 있어요. 병력 1,000 이상인 바닷가 땅을 눌러 부두를 지으세요. 특수부대 막사는 부두 없이 헬리콥터로 갈 수 있어요.';
+  // 출병 거리 검사. 막히면 이유 문장을 돌려줌 (바다 건너도 거리만 맞으면 가요)
+  P.gridDist = function (a, b) { return a && b ? gd(a, b) : Infinity; };
+  P.rangeRule = function (src, target) {
+    if (!src || !target || src.id === target.id) return '';
+    var d = gd(src, target), o = src.owner;
+    if (target.isCapital && target.owner !== 'neutral' && target.owner !== o && !this.areAllied(target.owner, o) && d > CAPR) return '적 수도는 3칸 안에서만 칠 수 있어요.';
+    if (!src.isSpecOpsBase && d > RANGE) return '일반 병사는 5칸 안까지만 갈 수 있어요.';
     return '';
   };
-  // 수도 공격 거리(칸): 부두로 이어진 바닷길도 한 칸으로 세요
-  var hop0 = P.getHopDistance;
-  if (hop0) P.getHopDistance = function (a, b, max) {
-    if (max == null) max = 6;
-    var d = hop0.apply(this, arguments);
+  P.seaRule = function (src, target) { return this.rangeRule(src, target); };
+  // 거리(칸): 위아래옆, 대각선 모두 한 칸. 바다 건너도 똑같이 세요
+  P.getHopDistance = function (a, b) {
+    if (a === b) return 0;
     var T = this.territories, A = T[a], B = T[b];
-    if (A && B && A.isSpecOpsBase) {
-      var g2 = Math.max(Math.abs(A.gx - B.gx), Math.abs(A.gy - B.gy));
-      if (g2 < d) d = g2;
-    }
-    if (d <= max) return d;
-    if (!A || !B) return d;
-    var lm = land(this);
-    if (lm[a] === lm[b]) return d;
-    var R = routes(this), best = d;
-    for (var i = 0; i < R.length; i++) for (var k = 0; k < 2; k++) {
-      var x = T[R[i][k]], y = T[R[i][1 - k]];
-      if (lm[x.id] !== lm[a] || lm[y.id] !== lm[b] || x.owner !== A.owner) continue;
-      var d1 = a === x.id ? 0 : hop0.call(this, a, x.id, max), d2 = b === y.id ? 0 : hop0.call(this, y.id, b, max);
-      if (d1 + 1 + d2 < best) best = d1 + 1 + d2;
-    }
-    return best;
+    return A && B ? gd(A, B) : Infinity;
   };
   P.seaBlock = function (src, target) {
-    var why = this.seaRule(src, target);
+    var why = this.rangeRule(src, target);
     if (!why) return false;
     var t = performance.now();
     if (!this.__seaToastAt || t - this.__seaToastAt > 1500) { this.__seaToastAt = t; this.showToast(why); }
@@ -5233,15 +5218,14 @@ if (document.readyState === 'loading') {
     var t = this.territories[this.inspectedTerritoryId];
     if (!t || t.owner !== me(this)) { this.closeTowerPanel(); return; }
     var troops = Math.floor(t.troops);
-    var dock = t.dockTo && t.dockTo.length;
-    var label = t.isSpecOpsBase ? '특수부대 막사' : (t.isCapital ? '수도 요새' : (dock ? '부두' : '병사 기지'));
+    var label = t.isSpecOpsBase ? '특수부대 막사' : (t.isCapital ? '수도 요새' : '병사 기지');
     $('tower-panel-title').textContent = label + ' #' + (t.id + 1);
     $('tower-stats-text').textContent = t.isSpecOpsBase
       ? '레벨 Lv.' + t.towerLevel + '/5 · 특수부대 ' + troops + '명 (제한 없음)'
       : '레벨 Lv.' + t.towerLevel + '/5 · 병력 ' + troops + '/' + t.maxTroops;
 
     $('tower-specops-text').textContent = t.isSpecOpsBase
-      ? '특수부대 한 명은 일반 병사 5명 몫이에요. 출병을 누르고 한 곳을 고르면 헬리콥터로 날아가요. 부두 없이 바다도 건너고, 적 수도는 3칸 안에서만 칠 수 있어요.'
+      ? '특수부대 한 명은 일반 병사 5명 몫이에요. 출병을 누르고 한 곳을 고르면 헬리콥터로 날아가요. 거리 제한 없이 바다도 건너고, 적 수도는 3칸 안에서만 칠 수 있어요. 빼앗겨도 막사로 남아요.'
       : (troops >= NEED ? '막사로 바꿀 수 있어요. 바꾸면 병사 5명이 특수부대 1명이 돼요.' : '병력 1,000이 되면 막사로 바꿀 수 있어요. (지금 ' + troops + ')' + gatherTip(t));
 
     var conv = $('btn-convert-specops');
@@ -5255,18 +5239,9 @@ if (document.readyState === 'loading') {
     go.disabled = troops < 1;
     go.textContent = armed ? '갈 곳 한 곳을 누르세요 (다시 누르면 취소)' : (troops < 1 ? '특수부대가 없어요' : '출병: 헬리콥터로 갈 곳 고르기');
 
-    var coast = this.isCoastal(t);
     var dt = $('tower-dock-text'), db = $('btn-build-dock');
-    if (dt) {
-      if (!coast) dt.textContent = '바다와 닿아 있지 않아 부두를 지을 수 없어요.';
-      else if (dock) dt.textContent = '부두 ' + t.dockTo.length + '곳과 바닷길이 이어져 있어요.';
-      else dt.textContent = troops >= NEED ? '부두를 지을 수 있어요.' : '병력 1,000이 되면 부두를 지을 수 있어요. (지금 ' + troops + ')' + gatherTip(t);
-    }
-    if (db) {
-      db.classList.toggle('hidden', !coast);
-      db.disabled = troops < NEED;
-      db.textContent = this.dockFrom === t.id ? '바다 건너편 바닷가 땅을 누르세요 (다시 누르면 취소)' : (dock ? '부두 하나 더 잇기 (병력 1,000 필요)' : '부두 짓기 (병력 1,000 필요)');
-    }
+    if (dt) { dt.textContent = ''; dt.classList.add('hidden'); dt.style.display = 'none'; }
+    if (db) { db.classList.add('hidden'); db.style.display = 'none'; }
 
     var upg = $('btn-upgrade-tower');
     if (t.towerLevel >= 5) { upg.textContent = '최대 레벨 도달 (Lv.5)'; upg.disabled = true; }
@@ -5341,6 +5316,7 @@ if (document.readyState === 'loading') {
 
   // ---------- 바닷길 찾기: 부두를 거쳐 가는 길 ----------
   P.seaPath = function (src, tgt) {
+    return null;
     if (!src || !tgt || src.isSpecOpsBase) return null;
     var lm = land(this);
     if (lm[src.id] === lm[tgt.id]) return null;
@@ -5420,6 +5396,7 @@ if (document.readyState === 'loading') {
       }
       return ra0.call(this, u);
     }
+    // 적 땅: 특수부대가 일반 땅을 치면 1명이 5명 몫, 일반 병사가 막사를 치면 5명이 1명 몫
     if (sf && !base) {
       u.power = u.power * 5;
       r = ra0.call(this, u);
@@ -5429,11 +5406,12 @@ if (document.readyState === 'loading') {
     if (!sf && base) {
       u.power = u.power / 5;
       r = ra0.call(this, u);
-      if (T.owner !== prev) { T.isSpecOpsBase = false; T.troops = Math.max(4, Math.round(T.troops * 5)); }
+      // 빼앗겨도 막사는 막사로 남아요 (남은 병력은 특수부대로 셈)
+      if (T.owner !== prev) { T.isSpecOpsBase = true; T.troops = Math.max(1, Math.round(T.troops)); }
       return r;
     }
     r = ra0.call(this, u);
-    if (T.owner !== prev) T.isSpecOpsBase = sf;
+    if (T.owner !== prev) T.isSpecOpsBase = base || sf;
     return r;
   };
 
@@ -5475,6 +5453,7 @@ if (document.readyState === 'loading') {
 
   // ---------- 부두 ----------
   P.startDockFrom = function (t) {
+    this.dockFrom = null; return;
     if (!t || t.owner !== me(this)) return;
     if (this.dockFrom === t.id) { this.dockFrom = null; this.showToast('부두 짓기를 취소했어요.'); this.refreshTowerPanel(); return; }
     if (!this.isCoastal(t)) { this.showToast('바다와 닿아 있는 땅에만 부두를 지을 수 있어요.'); return; }
@@ -5487,6 +5466,7 @@ if (document.readyState === 'loading') {
   };
   // 부두 상대편 고르기. 처리했으면 true
   P.pickDockTarget = function (hit, fogged) {
+    this.dockFrom = null; return false;
     var a = this.territories[this.dockFrom];
     if (!a || a.owner !== me(this)) { this.dockFrom = null; return false; }
     if (hit && hit.owner === me(this) && this.landOf(hit) === this.landOf(a)) { this.dockFrom = null; this.refreshTowerPanel(); return false; }
@@ -5510,6 +5490,7 @@ if (document.readyState === 'loading') {
   };
 
   P.drawDockRoutes = function (ctx) {
+    return;
     var R = routes(this);
     var z = this.cam.zoom, T = this.territories, i;
     if (this.dockFrom != null && T[this.dockFrom] && this.pointerWorldPos) {
@@ -5540,6 +5521,7 @@ if (document.readyState === 'loading') {
   };
   // 부두 표시(땅 위)
   P.drawDockMarks = function (ctx) {
+    return;
     var R = routes(this), T = this.territories, z = this.cam.zoom, seen = {};
     for (var i = 0; i < R.length; i++) for (var k = 0; k < 2; k++) {
       var t = T[R[i][k]];
@@ -5608,8 +5590,8 @@ if (document.readyState === 'loading') {
       if (!s || s.owner !== me) { gone++; return; }
       if (s.id === target.id) return;
       if (s.troops < 2) { few++; return; }
-      if (target.isCapital && target.owner !== 'neutral' && target.owner !== me && !self.areAllied(target.owner, me) && self.getHopDistance(s.id, target.id, 4) > 3) { cap++; return; }
-      if (self.seaRule && self.seaRule(s, target)) { sea++; return; }
+      var why = self.rangeRule ? self.rangeRule(s, target) : '';
+      if (why) { if (why.indexOf('수도') >= 0) cap++; else sea++; return; }
       var n = Math.max(1, Math.floor(s.troops * self.sendRatio));
       self.queueTroopDispatch(s, target, n);
       if (s.isSpecOpsBase) heli++;
@@ -5619,7 +5601,7 @@ if (document.readyState === 'loading') {
     this.destPick = false;
     var why = [];
     if (cap) why.push(cap + '곳은 적 수도와 3칸보다 멀어요');
-    if (sea) why.push(sea + '곳은 바다 건너라 양쪽 부두가 필요해요');
+    if (sea) why.push(sea + '곳은 5칸보다 멀어요');
     if (few) why.push(few + '곳은 병력이 2보다 적어요');
     if (sent) {
       try { sfx.dispatch(); } catch (e) {}
@@ -5678,7 +5660,7 @@ if (document.readyState === 'loading') {
       try { sfx.select(); } catch (x) {}
       if (o === 'send') {
         g.destPick = !g.destPick;
-        if (g.destPick) { g.airstrikeMode = false; g.nukeMode = false; g.specOpsMode = false; g.dockFrom = null; g.showToast('보낼 곳을 누르세요. 내 땅도 돼요.'); }
+        if (g.destPick) { g.airstrikeMode = false; g.nukeMode = false; g.specOpsMode = false; g.dockFrom = null; g.showToast('보낼 곳을 누르세요. 내 땅도 돼요. 일반 병사는 5칸 안까지 가요.'); }
       } else if (o === 'up') g.upgradeSelected();
       else if (o === 'all') g.selectAllVisibleOwned();
       else if (o === 'x') { g.destPick = false; g.selectedSources.clear(); g.selectedTargets.clear(); }
@@ -5691,13 +5673,14 @@ if (document.readyState === 'loading') {
     var b = ensureBox();
     var on = g.isRunning && !g.gameOver && g.selectedSources && g.selectedSources.size > 0 && !g.isDragging && !g.isLassoing && g.mpRole !== 'host';
     if (!on && g.destPick) g.destPick = false;
-    var slot = $('sb-ord'), card = $('sb-ord-card');
-    var inSide = !!(slot && document.body.classList.contains('sb-open'));
-    var home = inSide ? slot : $('game-container');
+    var card = $('sb-ord-card');
+    var inSide = false;
+    var home = $('game-container');
     if (home && b.parentNode !== home) home.appendChild(b);
     b.classList.toggle('in-side', inSide);
     b.classList.toggle('hidden', !on);
-    if (card) card.hidden = !(on && inSide);
+    document.body.classList.toggle('ord-on', !!on);
+    if (card) card.hidden = true;
     if (!on) { lastKey = ''; return; }
     var T = g.territories, n = 0, tr = 0;
     g.selectedSources.forEach(function (id) { var t = T[id]; if (t && t.owner === g.playerCountryId) { n++; tr += t.troops; } });
@@ -5706,7 +5689,7 @@ if (document.readyState === 'loading') {
     if (key === lastKey) return; lastKey = key;
     b.innerHTML =
       '<div class="ord-head"><b>고른 땅 ' + n + '곳</b><span>병력 ' + Math.floor(tr).toLocaleString() + '</span></div>' +
-      (g.destPick ? '<div class="ord-tip">지도에서 보낼 곳을 누르세요. 내 땅, 동맹 땅, 적 땅 모두 돼요.</div>' : '') +
+      (g.destPick ? '<div class="ord-tip">지도에서 보낼 곳을 누르세요. 내 땅, 동맹 땅, 적 땅 모두 5칸 안이면 돼요.</div>' : '') +
       '<div class="ord-btns">' +
         '<button type="button" class="ord-btn primary' + (g.destPick ? ' on' : '') + '" data-o="send">' + (g.destPick ? '출병 취소' : '출병') + '</button>' +
         '<button type="button" class="ord-btn" data-o="up"' + (cost && g.gold >= 25 ? '' : ' disabled') + '>' + (cost ? '모두 강화 ' + cost + 'G' : '모두 최대 레벨') + '</button>' +
@@ -5804,7 +5787,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.17-7';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.17-8';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -7671,8 +7654,8 @@ if (document.readyState === 'loading') {
         case 'd':
           s = T[m.s]; d = T[m.d];
           if (!s || !d || s.id === d.id || s.owner !== cid) return;
-          if (d.isCapital && d.owner !== 'neutral' && d.owner !== cid && !g.areAllied(d.owner, cid) && g.getHopDistance && g.getHopDistance(s.id, d.id, 4) > 3) { g.showToast('적 수도는 3칸 이하 거리에 있는 영토에서만 공격할 수 있어요.'); return; }
-          if (g.seaBlock && g.seaBlock(s, d)) return;
+          var why = g.rangeRule ? g.rangeRule(s, d) : '';
+          if (why) { g.showToast(why); return; }
           var n = Math.min(Math.floor(s.troops), Math.max(1, m.n | 0));
           if (n >= 1) {
             var ql = g.dispatchQueues.length;
@@ -8258,7 +8241,7 @@ if (document.readyState === 'loading') {
     ['여러 곳 고르기', ['Shift', '드래그']],
     ['스킬', ['1', '3', '4', '5']],
     ['막사 출병', ['막사 클릭', '출병', '목표 클릭']],
-    ['바다 건너기', ['양쪽 부두', '출병']],
+    ['여러 곳 고르기 (메뉴)', ['내 땅에서 끌기']],
     ['모든 기지 강화', ['U']],
     ['화면 속 내 땅 전부', ['Q']],
     ['내 땅으로 보내기', ['땅 고르기', '출병', '갈 곳 클릭']],
@@ -8267,17 +8250,18 @@ if (document.readyState === 'loading') {
     ['동맹 맺기', ['우클릭']]
   ];
   var TOUCH = [
-    ['공격', '내 땅에서 적 땅으로 끌기'],
+    ['여러 곳 고르기', '내 땅에서 끌면 지나간 내 땅이 골라지고, 위쪽에 출병, 강화 메뉴가 나와요'],
+    ['공격', '땅을 고른 뒤 적 땅을 누르기, 또는 출병을 누르고 갈 곳 누르기'],
     ['지도 이동', '두 손가락으로 끌기'],
     ['확대·축소', '두 손가락 벌리기·오므리기'],
     ['동맹', '다른 나라 땅을 길게 누르기, 또는 외교 목록'],
     ['기지 강화', '내 땅을 한 번 누르면 이 사이드바 위에 나와요'],
-    ['여러 곳 고르기', '왼쪽 아래 올가미 버튼'],
+    ['올가미로 고르기', '왼쪽 아래 올가미 버튼'],
     ['출병, 강화', '땅을 고르면 메뉴가 나와요. 출병을 누르고 갈 곳을 누르면 내 땅으로도 보내요'],
     ['스킬', '사이드바의 스킬을 누른 뒤 지도에서 목표 누르기'],
-    ['특수부대 막사', '병력 1,000인 내 땅을 눌러 막사로 바꿔요. 병사 5명이 특수부대 1명이 돼요. 막사를 누르고 출병, 갈 곳 한 곳을 누르면 헬리콥터로 날아가요. 부두가 필요 없고, 적 수도는 3칸 안에서만 칠 수 있어요'],
+    ['특수부대 막사', '병력 1,000인 내 땅을 눌러 막사로 바꿔요. 병사 5명이 특수부대 1명이 돼요. 막사를 누르고 출병, 갈 곳 한 곳을 누르면 헬리콥터로 날아가요. 거리 제한이 없고, 적 수도는 3칸 안에서만 칠 수 있어요. 다른 나라에 빼앗겨도 막사로 남고, 일반 병사는 5명이 특수부대 1명을 깎아요'],
     ['병사 바꾸기', '일반 병사를 막사로 보내면 5명이 1명, 특수부대를 일반 땅으로 보내면 1명이 5명이 돼요. 특수부대가 그 땅 병력보다 많으면 그 땅이 막사가 돼요'],
-    ['바다 건너기', '병력 1,000인 바닷가 땅을 눌러 부두를 짓고 건너편을 고르면, 그다음부터 바다 건너로 보낸 병력은 모두 부두를 거쳐 건너가요'],
+    ['출병 거리', '일반 병사는 5칸 안의 땅이면 어디든 가요. 바다 건너도 돼요. 적 수도는 3칸 안에서만 칠 수 있어요'],
     ['수도 자동 방어', '사이드바 스킬 아래 스위치']
   ];
   function chip(t) { return '<span class="key-chip">' + esc(t) + '</span>'; }
