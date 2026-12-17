@@ -1482,7 +1482,7 @@
                 </div>
                 <div id="mp-status-text" class="mp-note"></div>
                 <div class="mp-net"><span class="mp-net-dot"></span><span id="mp-net-status">연결 서버 확인 중</span></div>
-                <div class="mp-ver">게임 버전 2026.12.17-3 · 모두 같은 세상에서 해요</div>
+                <div class="mp-ver">게임 버전 2026.12.17-4 · 모두 같은 세상에서 해요</div>
             </div>
 
             <div id="solo-pane" class="mpx">
@@ -5384,7 +5384,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.17-3';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.17-4';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -6263,10 +6263,11 @@ if (document.readyState === 'loading') {
       open: function (id) {
         return loadFB().then(function (X) {
           var F = X.F, db = X.db, me = id || ('g' + rid(14)), tok = rid(10), conns = {}, connCb = null, seen = {}, dead = false, beat = null, unsub = null;
-          var t0 = now(), myRef = F.doc(db, FS_COL, me), inbox = F.collection(db, FS_COL, me, 'in');
+          var lastAt = 0, t0 = now(), myRef = F.doc(db, FS_COL, me), inbox = F.collection(db, FS_COL, me, 'in');
           function post(dst, k, c, d) {
             if (dead) return Promise.resolve();
-            return F.addDoc(F.collection(db, FS_COL, dst, 'in'), { s: me, k: k, c: c, d: d === undefined ? '' : JSON.stringify(d), at: now() })
+            lastAt = Math.max(now(), lastAt + 1);
+            return F.addDoc(F.collection(db, FS_COL, dst, 'in'), { s: me, k: k, c: c, d: d === undefined ? '' : JSON.stringify(d), at: lastAt })
               .catch(function (e) { netStat('fs', '메시지를 보내지 못했어요 (' + ((e && e.code) || '오류') + ')'); });
           }
           function gather(pc) {
@@ -6363,11 +6364,15 @@ if (document.readyState === 'loading') {
           }
           function listen() {
             unsub = F.onSnapshot(inbox, function (qs) {
+              // 한 번에 여러 개가 오면 보낸 순서대로 처리해요
+              var got = [];
               qs.docChanges().forEach(function (ch) {
                 if (ch.type !== 'added' || seen[ch.doc.id]) return;
                 seen[ch.doc.id] = 1;
-                try { onMsg(ch.doc.data()); } catch (e) {}
+                got.push(ch.doc.data());
               });
+              got.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+              got.forEach(function (m) { try { onMsg(m); } catch (e) {} });
               netStat('fs', '연결 서버 정상');
             }, function (e) { netStat('fs', '연결 서버와 끊겼어요 (' + ((e && e.code) || '오류') + ')'); });
           }
@@ -7112,13 +7117,13 @@ if (document.readyState === 'loading') {
         }
       }
       if (tr.length) msg.tr = tr;
-      if (direct) {
+      {
         var nu = [], seen = new Set(), up = [];
         for (var b = 0; b < U.length; b++) {
           var u = U[b], pw = Math.round(u.power * 10);
           seen.add(u.__id);
           var prev = B.u.get(u.__id);
-          if (prev === undefined) { nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed), pw); B.u.set(u.__id, pw); }
+          if (prev === undefined) { if (!direct && nu.length >= 2400) continue; nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed), pw); B.u.set(u.__id, pw); }
           else if (prev !== pw) { up.push(u.__id, pw); B.u.set(u.__id, pw); }
         }
         var rm = [];
@@ -7128,8 +7133,8 @@ if (document.readyState === 'loading') {
         if (up.length) msg.up = up;
         if (rm.length) msg.ud = rm;
         B.n++;
-        if (B.n % 8 === 0 && U.length) { var ux = []; for (var e = 0; e < U.length; e++) ux.push(U[e].__id, U[e].x | 0, U[e].y | 0); msg.ux = ux; }
-      } else if (B.u.size) { msg.u0 = 1; B.u.clear(); }
+        if ((B.n % 8 === 0 || !direct) && U.length) { var ux = []; for (var e = 0; e < U.length && e < 600; e++) ux.push(U[e].__id, U[e].x | 0, U[e].y | 0); msg.ux = ux; }
+      }
       if (B.al !== alKey) { msg.al = al; B.al = alKey; }
       if (B.dk !== dkKey) { msg.dk = dk; B.dk = dkKey; }
       var fx = [];
@@ -7142,12 +7147,17 @@ if (document.readyState === 'loading') {
       if (kf) msg.hu = Array.from(g.mpHumans);
       B.at = t;
       // 바로 연결이 아닐 때는 서버 한 칸 크기(3만 자)를 넘지 않게 나눠 보내요
-      var SPL = 7 * (window.__CBWW_SPLIT || 1800);
-      if (!direct && msg.tr && msg.tr.length > SPL) {
-        var rest = msg.tr.splice(SPL), parts = [];
-        while (rest.length) parts.push(rest.splice(0, SPL));
+      if (!direct) {
+        var SPL = 7 * (window.__CBWW_SPLIT || 600), parts = [];
+        if (msg.tr && msg.tr.length > SPL) { var rest = msg.tr.splice(SPL); while (rest.length) parts.push({ t: 'W', r: msg.r, tr: rest.splice(0, SPL) }); }
+        if (JSON.stringify(msg).length > 26000) {
+          var um = { t: 'W', r: msg.r };
+          ['un', 'up', 'ud', 'ux'].forEach(function (k) { if (msg[k]) { um[k] = msg[k]; delete msg[k]; } });
+          if (um.ux && JSON.stringify(um).length > 26000) delete um.ux;
+          parts.push(um);
+        }
         c.send(msg);
-        parts.forEach(function (pt) { c.send({ t: 'W', r: msg.r, tr: pt }); });
+        parts.forEach(function (pt) { c.send(pt); });
         return;
       }
       c.send(msg);
