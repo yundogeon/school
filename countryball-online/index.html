@@ -5426,7 +5426,7 @@ if (document.readyState === 'loading') {
     if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = label; clearTimeout(btn._t); fn(); return; }
     btn.dataset.armed = '1'; btn.textContent = '한 번 더 누르면 ' + label;
     clearTimeout(btn._t);
-    btn._t = setTimeout(function () { btn.dataset.armed = ''; btn.textContent = label; }, 3000);
+    btn._t = setTimeout(function () { btn.dataset.armed = ''; btn.textContent = label; }, 4000);
   }
   // ---------- 연결 (PeerJS: 기기끼리 바로 연결, 방 정보는 호스트 기기에만 있음) ----------
   var PREFIX = 'cbww-sp65-v1-room-';
@@ -5712,6 +5712,7 @@ if (document.readyState === 'loading') {
       enterRoom(true, slot, M.H.room.key);
       publish(true);
     } catch (e) {
+      window.__cbwwLastErr = String((e && (e.code || e.type || e.message)) || e);
       lobbyNote(e && e.user ? e.message : '방을 열지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
       watchRooms();
     } finally { M.busy = false; }
@@ -5959,6 +5960,7 @@ if (document.readyState === 'loading') {
     setTimeout(function () { cs.forEach(function (c) { c.close(); }); if (hp) hp.destroy(); }, 400);
     ss('cbww_room', null);
     leaveLocal('방을 닫았어요.');
+    setTimeout(function () { if (!M.roomId) scan(); }, 1500);
   }
 
   // ---------- 참가 (참가자) ----------
