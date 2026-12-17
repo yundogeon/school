@@ -1315,6 +1315,57 @@
         #sb-skills .skill-title { font-size: 13px; letter-spacing: -0.2px; text-overflow: clip; }
         #sb-skills .key-chip { top: auto; bottom: 6px; right: 6px; }
         #toast-banner { max-width: min(560px, calc(100% - 24px)); box-sizing: border-box; white-space: normal; text-align: center; }
+        /* ---- 출병·강화 메뉴 ---- */
+        .cb-orders { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif; color: #fff; }
+        .cb-orders.hidden { display: none !important; }
+        .cb-orders:not(.in-side) {
+            position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40;
+            width: min(460px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 18px;
+            background: rgba(28, 28, 30, 0.9); border: 1px solid rgba(84, 84, 88, 0.55);
+            -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+        }
+        .ord-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+        .ord-head b { font-size: 16px; font-weight: 700; color: #fff; }
+        .ord-head span { font-size: 14px; font-weight: 600; color: rgba(235,235,245,0.78); font-variant-numeric: tabular-nums; }
+        .ord-tip { font-size: 13px; line-height: 1.4; color: #ffd60a; margin: 0 0 8px; }
+        .ord-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .ord-btn { font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 8px 10px; border-radius: 12px; border: 0; cursor: pointer;
+            background: #3a3a3c; color: #fff; touch-action: manipulation; }
+        .ord-btn.primary { background: #0a84ff; }
+        .ord-btn.primary.on { background: #ff9f0a; color: #1c1c1e; }
+        .ord-btn.ghost { background: transparent; color: rgba(235,235,245,0.78); box-shadow: inset 0 0 0 1px rgba(84,84,88,0.8); }
+        .ord-btn:disabled { opacity: 0.45; cursor: default; }
+        .ord-btn:active:not(:disabled) { opacity: 0.7; }
+        @media (max-height: 520px) { .cb-orders:not(.in-side) { padding: 8px 10px; } .ord-btns { grid-template-columns: repeat(4, 1fr); } .ord-btn { min-height: 38px; font-size: 13px; } }
+        /* ---- 수도 자동 방어 스위치 ---- */
+        .sb-tog { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(84,84,88,0.55); }
+        .sb-tog b { display: block; font-size: 14px; font-weight: 600; color: #fff; }
+        .sb-tog em { display: block; font-style: normal; font-size: 12px; line-height: 1.35; color: rgba(235,235,245,0.72); margin-top: 2px; }
+        .sb-switch { position: relative; flex: none; width: 51px; height: 31px; border-radius: 999px; border: 0; background: #39393d; cursor: pointer; transition: background .2s; touch-action: manipulation; }
+        .sb-switch i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.3); transition: transform .2s; }
+        .sb-switch.on { background: #30d158; }
+        .sb-switch.on i { transform: translateX(20px); }
+        /* ---- 외교: 같이 하는 사람 ---- */
+        .sb-dipt { font-size: 12px; font-weight: 600; color: rgba(235,235,245,0.72); margin: 8px 0 4px; }
+        .sb-dipt:first-child { margin-top: 0; }
+        .sb-dipp { flex-wrap: wrap; }
+        .sb-dipp .lb-name small { display: block; font-size: 11px; font-weight: 500; color: rgba(235,235,245,0.72); }
+        .sb-dipb { display: flex; gap: 6px; width: 100%; padding-left: 12px; margin-top: 4px; }
+        .sb-dipb .sb-btn { flex: 1; min-height: 36px; }
+        .sb-dipb .sb-btn[data-req="mg"] { background: #3a3a3c; }
+        /* ---- 동맹·합병 신청 받기 ---- */
+        .dip-ask { position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 9000;
+            width: min(380px, calc(100vw - 24px)); padding: 16px; border-radius: 18px; color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif;
+            background: rgba(28, 28, 30, 0.94); border: 1px solid rgba(84, 84, 88, 0.6);
+            -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: 0 14px 40px rgba(0,0,0,0.5); }
+        .dip-ask b { font-size: 16px; }
+        .dip-ask p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: rgba(235,235,245,0.85); }
+        .dip-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .dip-ask .mp-btn { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; border-radius: 12px; border: 0; background: #0a84ff; color: #fff; box-shadow: none; cursor: pointer; }
+        .dip-ask .mp-btn.ghost { background: #3a3a3c; color: #fff; }
+        .dip-left { margin-top: 10px; font-size: 12px; color: rgba(235,235,245,0.6); text-align: center; }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
@@ -1483,7 +1534,7 @@
                 </div>
                 <div id="mp-status-text" class="mp-note"></div>
                 <div class="mp-net"><span class="mp-net-dot"></span><span id="mp-net-status">연결 서버 확인 중</span></div>
-                <div class="mp-ver">게임 버전 2026.12.17-4 · 모두 같은 세상에서 해요</div>
+                <div class="mp-ver">게임 버전 <span class="mp-vno"></span> · 모두 같은 세상에서 해요</div>
             </div>
 
             <div id="solo-pane" class="mpx">
@@ -3630,6 +3681,10 @@ class CountryBallsGame {
                 return;
             }
 
+            // 출병: 갈 곳 고르기 (내 땅도 됨)
+            if (this.destPick && this.pickDestination && this.selectedSources.size) {
+                if (this.pickDestination(hit, isFogged)) return;
+            }
             // 부두 상대편 고르기
             if (this.dockFrom != null && this.pickDockTarget) {
                 if (this.pickDockTarget(hit, isFogged)) return;
@@ -5138,8 +5193,26 @@ if (document.readyState === 'loading') {
       else if (lm[b.id] === lm[src.id] && b.owner === me(this) && lm[a.id] === lm[target.id]) ok = true;
     }
     if (!ok) return '바다 건너는 양쪽 바닷가에 부두를 지어야 갈 수 있어요. 병력 1,000 이상인 바닷가 땅을 눌러 부두를 지으세요.';
-    if (src.troops < NEED) return '바다를 건너려면 보내는 땅에 병력이 1,000 이상 있어야 해요.';
     return '';
+  };
+  // 수도 공격 거리(칸): 부두로 이어진 바닷길도 한 칸으로 세요
+  var hop0 = P.getHopDistance;
+  if (hop0) P.getHopDistance = function (a, b, max) {
+    if (max == null) max = 6;
+    var d = hop0.apply(this, arguments);
+    if (d <= max) return d;
+    var T = this.territories, A = T[a], B = T[b];
+    if (!A || !B) return d;
+    var lm = land(this);
+    if (lm[a] === lm[b]) return d;
+    var R = routes(this), best = d;
+    for (var i = 0; i < R.length; i++) for (var k = 0; k < 2; k++) {
+      var x = T[R[i][k]], y = T[R[i][1 - k]];
+      if (lm[x.id] !== lm[a] || lm[y.id] !== lm[b] || x.owner !== A.owner) continue;
+      var d1 = a === x.id ? 0 : hop0.call(this, a, x.id, max), d2 = b === y.id ? 0 : hop0.call(this, y.id, b, max);
+      if (d1 + 1 + d2 < best) best = d1 + 1 + d2;
+    }
+    return best;
   };
   P.seaBlock = function (src, target) {
     var why = this.seaRule(src, target);
@@ -5163,7 +5236,7 @@ if (document.readyState === 'loading') {
     var cd = Math.ceil(t.specOpsTimer || 0);
     $('tower-specops-text').textContent = t.isSpecOpsBase
       ? (cd > 0 ? '다음 타격까지 ' + cd + '초' : '타격 준비 완료. 지도에서 한 곳을 누르세요.')
-      : (troops >= NEED ? '막사로 바꿀 수 있어요.' : '병력 1,000이 되면 막사로 바꿀 수 있어요. (지금 ' + troops + ')');
+      : (troops >= NEED ? '막사로 바꿀 수 있어요.' : '병력 1,000이 되면 막사로 바꿀 수 있어요. (지금 ' + troops + ')' + gatherTip(t));
 
     var conv = $('btn-convert-specops');
     conv.classList.toggle('hidden', !!t.isSpecOpsBase);
@@ -5180,7 +5253,7 @@ if (document.readyState === 'loading') {
     if (dt) {
       if (!coast) dt.textContent = '바다와 닿아 있지 않아 부두를 지을 수 없어요.';
       else if (dock) dt.textContent = '부두 ' + t.dockTo.length + '곳과 바닷길이 이어져 있어요.';
-      else dt.textContent = troops >= NEED ? '부두를 지을 수 있어요.' : '병력 1,000이 되면 부두를 지을 수 있어요. (지금 ' + troops + ')';
+      else dt.textContent = troops >= NEED ? '부두를 지을 수 있어요.' : '병력 1,000이 되면 부두를 지을 수 있어요. (지금 ' + troops + ')' + gatherTip(t);
     }
     if (db) {
       db.classList.toggle('hidden', !coast);
@@ -5193,6 +5266,9 @@ if (document.readyState === 'loading') {
     else { var cost = 25 + t.towerLevel * 15; upg.textContent = '기지 강화 (Lv.' + (t.towerLevel + 1) + ') · ' + cost + 'G'; upg.disabled = this.gold < cost; }
   };
 
+  function gatherTip(t) {
+    return t.maxTroops < NEED ? ' 혼자서는 ' + t.maxTroops + '까지만 늘어요. 다른 내 땅을 고르고 출병에서 이 땅을 누르면 병력을 모을 수 있어요.' : '';
+  }
   // ---------- 특수부대 막사 ----------
   P.convertToSpecOpsBase = function () {
     var t = this.territories[this.inspectedTerritoryId];
@@ -5381,11 +5457,223 @@ if (document.readyState === 'loading') {
 })();
 </script>
 <script>
+/* 컨트리볼 세계대전: 고른 땅 명령 메뉴(출병, 강화), 내 땅으로 병력 보내기, 수도 자동 방어 */
+(function () {
+  if (typeof CountryBallsGame === 'undefined') return;
+  var P = CountryBallsGame.prototype;
+  var CD_TILES = 10;          // 수도 자동 방어 거리(칸)
+  var TILE = 585;             // 한 칸 크기(대략)
+  var CD_GAP = 0.45;          // 쏘는 간격(초)
+  var CD_COST = 1;            // 한 발에 드는 자금
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function mpc() { var M = window.__cbwwMP; return M && M.inMatch && !M.isHost ? M : null; }
+
+  // ---------- 고른 땅에서 한 곳으로 보내기 (내 땅도 돼요) ----------
+  P.sendSelectedTo = function (target) {
+    var me = this.playerCountryId, T = this.territories, self = this;
+    var ids = Array.from(this.selectedSources), sent = 0, cap = 0, sea = 0, few = 0;
+    var gone = 0;
+    ids.forEach(function (id) {
+      var s = T[id];
+      if (!s || s.owner !== me || s.isSpecOpsBase) { gone++; return; }
+      if (s.id === target.id) return;
+      if (s.troops < 2) { few++; return; }
+      if (target.isCapital && target.owner !== 'neutral' && target.owner !== me && !self.areAllied(target.owner, me) && self.getHopDistance(s.id, target.id, 4) > 3) { cap++; return; }
+      if (self.seaRule && self.seaRule(s, target)) { sea++; return; }
+      var n = Math.max(1, Math.floor(s.troops * self.sendRatio));
+      self.queueTroopDispatch(s, target, n);
+      sent++;
+    });
+    this.selectedSources.clear(); this.selectedTargets.clear();
+    this.destPick = false;
+    var why = [];
+    if (cap) why.push(cap + '곳은 적 수도와 3칸보다 멀어요');
+    if (sea) why.push(sea + '곳은 바다 건너라 부두가 필요해요');
+    if (few) why.push(few + '곳은 병력이 2보다 적어요');
+    if (sent) {
+      try { sfx.dispatch(); } catch (e) {}
+      var to = target.owner === me ? '내 땅으로' : (this.areAllied(target.owner, me) ? '동맹 땅으로' : '공격하러');
+      this.showToast(sent + '곳에서 ' + to + ' 보냈어요.' + (why.length ? ' ' + why.join(', ') + '.' : ''));
+    } else {
+      this.showToast(why.length ? '보내지 못했어요. ' + why.join(', ') + '.' : '보낼 수 있는 땅이 없어요.');
+    }
+    return sent;
+  };
+  // 출병 목적지 고르기. 처리했으면 true
+  P.pickDestination = function (hit, fogged) {
+    if (!hit) return false;
+    if (fogged) { this.showToast('보이는 곳으로만 보낼 수 있어요.'); return true; }
+    if (this.selectedSources.size === 1 && this.selectedSources.has(hit.id)) { this.showToast('보내는 땅과 다른 곳을 누르세요.'); return true; }
+    this.sendSelectedTo(hit);
+    return true;
+  };
+  P.upgradeSelected = function () {
+    var me = this.playerCountryId, T = this.territories, self = this;
+    var list = Array.from(this.selectedSources).map(function (id) { return T[id]; })
+      .filter(function (t) { return t && t.owner === me && t.towerLevel < 5; })
+      .sort(function (a, b) { return a.towerLevel - b.towerLevel; });
+    if (!list.length) { this.showToast('고른 땅이 모두 최대 레벨이에요.'); return; }
+    var n = 0, keep = this.inspectedTerritoryId;
+    for (var i = 0; i < list.length; i++) {
+      var cost = 25 + list[i].towerLevel * 15;
+      if (this.gold < cost) break;
+      var lv = list[i].towerLevel;
+      this.inspectedTerritoryId = list[i].id;
+      this.upgradeInspectedTower();
+      if (list[i].towerLevel > lv) n++;
+    }
+    this.inspectedTerritoryId = keep;
+    if (keep === null || keep === undefined) { var tp = $('tower-panel'); if (tp && !tp.classList.contains('hidden')) { try { this.closeTowerPanel(); } catch (e) {} } }
+    this.showToast(n ? '고른 땅 ' + n + '곳을 강화했어요.' + (n < list.length ? ' 자금이 모자라 ' + (list.length - n) + '곳은 못 했어요.' : '') : '강화 자금이 부족해요.');
+    this.updateHUD();
+  };
+  function selCost(g) {
+    var c = 0, T = g.territories;
+    g.selectedSources.forEach(function (id) { var t = T[id]; if (t && t.towerLevel < 5) c += 25 + t.towerLevel * 15; });
+    return c;
+  }
+
+  // ---------- 명령 메뉴 ----------
+  var box = null, lastKey = '';
+  function ensureBox() {
+    if (box) return box;
+    box = document.createElement('div');
+    box.id = 'cb-orders'; box.className = 'cb-orders hidden';
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-o]'); if (!b) return;
+      var g = window.game; if (!g) return;
+      var o = b.getAttribute('data-o');
+      try { sfx.select(); } catch (x) {}
+      if (o === 'send') {
+        g.destPick = !g.destPick;
+        if (g.destPick) { g.airstrikeMode = false; g.nukeMode = false; g.specOpsMode = false; g.dockFrom = null; g.showToast('보낼 곳을 누르세요. 내 땅도 돼요.'); }
+      } else if (o === 'up') g.upgradeSelected();
+      else if (o === 'all') g.selectAllVisibleOwned();
+      else if (o === 'x') { g.destPick = false; g.selectedSources.clear(); g.selectedTargets.clear(); }
+      lastKey = ''; paint();
+    });
+    return box;
+  }
+  function paint() {
+    var g = window.game; if (!g) return;
+    var b = ensureBox();
+    var on = g.isRunning && !g.gameOver && g.selectedSources && g.selectedSources.size > 0 && !g.isDragging && !g.isLassoing && g.mpRole !== 'host';
+    if (!on && g.destPick) g.destPick = false;
+    var slot = $('sb-ord'), card = $('sb-ord-card');
+    var inSide = !!(slot && document.body.classList.contains('sb-open'));
+    var home = inSide ? slot : $('game-container');
+    if (home && b.parentNode !== home) home.appendChild(b);
+    b.classList.toggle('in-side', inSide);
+    b.classList.toggle('hidden', !on);
+    if (card) card.hidden = !(on && inSide);
+    if (!on) { lastKey = ''; return; }
+    var T = g.territories, n = 0, tr = 0;
+    g.selectedSources.forEach(function (id) { var t = T[id]; if (t && t.owner === g.playerCountryId) { n++; tr += t.troops; } });
+    var cost = selCost(g);
+    var key = n + '|' + Math.floor(tr) + '|' + cost + '|' + !!g.destPick + '|' + Math.floor(g.gold) + '|' + inSide;
+    if (key === lastKey) return; lastKey = key;
+    b.innerHTML =
+      '<div class="ord-head"><b>고른 땅 ' + n + '곳</b><span>병력 ' + Math.floor(tr).toLocaleString() + '</span></div>' +
+      (g.destPick ? '<div class="ord-tip">지도에서 보낼 곳을 누르세요. 내 땅, 동맹 땅, 적 땅 모두 돼요.</div>' : '') +
+      '<div class="ord-btns">' +
+        '<button type="button" class="ord-btn primary' + (g.destPick ? ' on' : '') + '" data-o="send">' + (g.destPick ? '출병 취소' : '출병') + '</button>' +
+        '<button type="button" class="ord-btn" data-o="up"' + (cost && g.gold >= 25 ? '' : ' disabled') + '>' + (cost ? '모두 강화 ' + cost + 'G' : '모두 최대 레벨') + '</button>' +
+        '<button type="button" class="ord-btn" data-o="all">화면 속 전부</button>' +
+        '<button type="button" class="ord-btn ghost" data-o="x">선택 취소</button>' +
+      '</div>';
+  }
+  setInterval(paint, 150);
+
+  // ---------- 수도 자동 방어 ----------
+  P.capDefOn = function () {
+    var M = mpc();
+    if (M) return !!this.__capDefMine;
+    return !!this.capDef;
+  };
+  P.setCapDef = function (on) {
+    on = !!on;
+    var M = mpc();
+    if (M) {
+      this.__capDefMine = on;
+      if (M.dip && M.dip.cmd) M.dip.cmd({ a: 'cdef', on: on ? 1 : 0 });
+      return;
+    }
+    this.capDef = on;
+    this.showToast(on ? '수도 자동 방어를 켰어요. 적이 수도 10칸 안에 오면 수도가 쏴요. (한 발 1G)' : '수도 자동 방어를 껐어요.');
+  };
+  function capOf(g, cid) {
+    var T = g.territories;
+    for (var i = 0; i < T.length; i++) if (T[i].owner === cid && T[i].isCapital) return T[i];
+    return null;
+  }
+  P.capDefTick = function (dt) {
+    var list = [], g = this;
+    if (this.mpHS) { for (var k in this.mpHS) if (this.mpHS[k].cdef) list.push(k); }
+    else if (this.capDef && this.playerCountryId && this.mpRole !== 'client') list.push(this.playerCountryId);
+    if (!list.length) return;
+    var st = this.__cdSt || (this.__cdSt = {}), R = CD_TILES * TILE, R2 = R * R;
+    list.forEach(function (cid) {
+      var s = st[cid] || (st[cid] = { t: 0, warn: 0 });
+      s.t -= dt; if (s.t > 0) return;
+      var cap = capOf(g, cid); if (!cap) return;
+      var U = g.marchingUnits, best = -1, bd = R2;
+      for (var i = 0; i < U.length; i++) {
+        var u = U[i]; if (!u || u.power <= 0 || g.areAllied(u.factionId, cid)) continue;
+        var dx = u.x - cap.x, dy = u.y - cap.y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best < 0) return;
+      var fire = function () {
+        if (g.gold < CD_COST) {
+          if (!s.warn || performance.now() - s.warn > 15000) { s.warn = performance.now(); g.showToast('자금이 없어서 수도 자동 방어가 쏘지 못하고 있어요.'); }
+          return false;
+        }
+        g.gold -= CD_COST;
+        var u = U[best], dmg = 10 + 4 * (cap.towerLevel || 1);
+        g.spawnProjectile(cap.x, cap.y, u.x, u.y, cid, 'bullet');
+        u.power -= dmg; u.troopCount = u.power;
+        if (u.power <= 0) {
+          U.splice(best, 1);
+          if (g.isTerritoryVisible(u.x, u.y, 160)) g.spawnParticles(u.x, u.y, '#fde047', 6);
+        }
+        return true;
+      };
+      var ok = g.mpAs ? g.mpAs(cid, fire) : fire();
+      s.t = ok ? CD_GAP : 1.5;
+    });
+  };
+  var up0 = P.update;
+  P.update = function (dt) {
+    var r = up0.apply(this, arguments);
+    if (this.isRunning && !this.gameOver && !this.isPausedByHost) { try { this.capDefTick(dt); } catch (e) {} }
+    return r;
+  };
+  // 방어 범위 표시 (내 수도)
+  var dm0 = P.drawDockMarks;
+  P.drawDockMarks = function (ctx) {
+    if (dm0) dm0.apply(this, arguments);
+    if (!this.capDefOn || !this.capDefOn()) return;
+    var cap = capOf(this, this.playerCountryId); if (!cap) return;
+    var z = this.cam.zoom;
+    ctx.save();
+    ctx.setLineDash([22 / z, 16 / z]);
+    ctx.strokeStyle = 'rgba(48,209,88,0.55)';
+    ctx.lineWidth = 3 / z;
+    ctx.beginPath(); ctx.arc(cap.x, cap.y, CD_TILES * TILE, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  };
+  // 새 판이면 끄기
+  var sm0 = P.startMatch;
+  P.startMatch = function () { this.capDef = false; this.__capDefMine = false; this.__cdSt = {}; this.destPick = false; return sm0.apply(this, arguments); };
+})();
+</script>
+<script>
 /* 같이 하기: 방 열기, 방 목록, 호스트 보드, 나라 잠금, 나라 교환
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.17-5';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.17-6';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -6883,8 +7171,11 @@ if (document.readyState === 'loading') {
       },
       toggleAllianceWith: function (g, a) {
         var o = a[0];
-        if (g.mpHumansC && g.mpHumansC.has(o)) { g.showToast('다른 사람이 고른 나라와는 동맹을 맺을 수 없어요.'); return; }
         var had = g.alliances.has(g.allianceKey(g.playerCountryId, o));
+        if (g.mpHumansC && g.mpHumansC.has(o)) {
+          if (had) { send1({ a: 'al', o: o }); return; }
+          dipRequest('al', o); return;
+        }
         if (!had && g.gold < 40) { g.showToast('동맹 체결 자금이 부족해요. (40G 필요)'); return; }
         var aq = send1({ a: 'al', o: o }); if (!had) predGold(aq, 40);
       }
@@ -7064,7 +7355,9 @@ if (document.readyState === 'loading') {
     }
     g.minimapDirty = true;
   }
+  if (GP) GP.mpAs = function (cid, fn) { if (W.role === 'host' && W.active && this.mpHS && this.mpHS[cid]) return asCountry(this, cid, fn); return fn(); };
   function worldStop() {
+    dipReset();
     clearInterval(W.timer); W.timer = null;
     clearTimeout(W.cqT); W.cqT = null; W.cq = [];
     var g = game();
@@ -7205,6 +7498,8 @@ if (document.readyState === 'loading') {
       var hs = g.mpHS[p.c] || { gold: 0, shield: 0 }, st = W.st[p.c] || {};
       msg.me = [Math.floor(hs.gold), Math.round(hs.shield * 10), st.out ? 1 : 0, st.win ? 1 : 0];
       var ts = W.toasts[p.c]; if (ts && ts.length) { msg.ts = ts.slice(-3); W.toasts[p.c] = []; }
+      if (B.pc !== p.c) { msg.pc = p.c; B.pc = p.c; }
+      var rq = dipFor(p.c, pid); if (rq) msg.rq = rq;
       if (kf) msg.hu = Array.from(g.mpHumans);
       B.at = t;
       // 바로 연결이 아닐 때는 서버 한 칸 크기(3만 자)를 넘지 않게 나눠 보내요
@@ -7227,7 +7522,7 @@ if (document.readyState === 'loading') {
   function worldCmd(pid, cid, m) {
     var g = game(), h = H();
     if (!g || !h || W.role !== 'host' || !W.active) return;
-    if (m.a === 'b') { (m.l || []).slice(0, 40).forEach(function (x) { if (x && typeof x === 'object') worldCmd(pid, cid, x); }); return; }
+    if (m.a === 'b') { (m.l || []).slice(0, 400).forEach(function (x) { if (x && typeof x === 'object') worldCmd(pid, cid, x); }); return; }
     if (typeof m.q === 'number' && m.q > (W.ack[pid] || 0)) { W.ack[pid] = m.q; kickSend(pid); }
     if (m.a === 'kf') { W.base.delete(pid); return; }
     if (m.a === 'land') {
@@ -7264,8 +7559,15 @@ if (document.readyState === 'loading') {
         case 'so': s = T[m.s]; t = T[m.x]; if (s && t && s.owner === cid) { g.specOpsSourceId = s.id; g.specOpsMode = true; g.executeSpecOpsStrike(t); } return;
         case 'al':
           if (typeof m.o !== 'string' || m.o === cid || !COUNTRIES.some(function (c) { return c.id === m.o; })) return;
-          if (g.mpHumans.has(m.o)) { g.showToast('다른 사람이 고른 나라와는 동맹을 맺을 수 없어요.'); return; }
+          if (g.mpHumans.has(m.o)) {
+            var ak = g.allianceKey(cid, m.o);
+            if (g.alliances.has(ak)) { g.alliances.delete(ak); g.showToast(cName(m.o) + '와(과) 동맹을 끊었어요.'); tellC(m.o, cName(cid) + '이(가) 동맹을 끊었어요.'); }
+            return;
+          }
           g.toggleAllianceWith(m.o); return;
+        case 'cdef': if (g.mpHS[cid]) { g.mpHS[cid].cdef = !!m.on; g.showToast(m.on ? '수도 자동 방어를 켰어요.' : '수도 자동 방어를 껐어요.'); } return;
+        case 'req': dipAsk(pid, cid, m); return;
+        case 'rqa': dipAnswer(pid, cid, m); return;
         case 'dock':
           s = T[m.f]; t = T[m.h];
           if (s && t && s.owner === cid && g.pickDockTarget) { g.dockFrom = s.id; g.pickDockTarget(t, false); }
@@ -7279,7 +7581,7 @@ if (document.readyState === 'loading') {
     if (!M.roomId || M.isHost) return 0;
     cmd.q = ++W.cseq; W.sentAt[cmd.q] = now();
     W.cq.push(cmd);
-    if (W.cq.length > 40) W.cq.shift();
+    if (W.cq.length > 400) W.cq.shift();
     if (W.cqT) return cmd.q;
     W.cqT = setTimeout(function () {
       W.cqT = null;
@@ -7409,6 +7711,8 @@ if (document.readyState === 'loading') {
     if (!W.kf) return;
     var T = g.territories, me = g.playerCountryId, first = W.wait && m.k;
     if (m.hu) g.mpHumansC = new Set(m.hu);
+    if (m.pc && m.pc !== g.playerCountryId) dipSwitch(g, m.pc);
+    if (m.rq) dipShow(m.rq);
     var tr = m.tr || [], owned = false, lost = false;
     if (m.ak) { var trSet = new Set(); for (var z = 0; z + 6 < tr.length; z += 7) trSet.add(tr[z]); onAck(g, m.ak, trSet); }
     for (var i = 0; i + 6 < tr.length; i += 7) {
@@ -7534,8 +7838,142 @@ if (document.readyState === 'loading') {
     }
   }
   window.__cbwwWorld = W;
+  // ---------- 사람끼리 동맹 신청, 합병 신청 (호스트가 처리) ----------
+  var RQ = { list: new Map(), seq: 0, seen: new Set(), queue: [], open: null };
+  function tellC(cid, text) { if (!cid) return; var q = W.toasts[cid] || (W.toasts[cid] = []); q.push(String(text)); if (q.length > 4) q.shift(); }
+  function pidName(cid) {
+    var h = H(), n = '';
+    if (h) h.players.forEach(function (p) { if (!n && p.c === cid) n = p.n; });
+    return n || cName(cid);
+  }
+  function dipAsk(pid, cid, m) {
+    var g = game(); if (!g || !g.mpHumans) return;
+    var o = m.o, k = m.k === 'mg' ? 'mg' : 'al';
+    if (typeof o !== 'string' || o === cid || !g.mpHumans.has(o) || (W.st[o] && W.st[o].out)) { tellC(cid, '지금은 그 나라에 신청할 수 없어요.'); return; }
+    if (k === 'al' && g.areAllied(cid, o)) { tellC(cid, cName(o) + '와(과)는 이미 동맹이에요.'); return; }
+    var dup = false, t = now();
+    RQ.list.forEach(function (r, id) { if (t - r.at > 40000) RQ.list.delete(id); else if (r.f === cid && r.to === o && r.k === k) dup = true; });
+    if (dup) { tellC(cid, '이미 보낸 신청이 있어요. 답을 기다려 주세요.'); return; }
+    var id = ++RQ.seq;
+    RQ.list.set(id, { id: id, k: k, f: cid, to: o, at: t, sent: new Set() });
+    tellC(cid, pidName(o) + '님(' + cName(o) + ')에게 ' + (k === 'mg' ? '합병' : '동맹') + ' 신청을 보냈어요. 받으면 알려 드려요.');
+  }
+  function dipFor(c, pid) {
+    if (!RQ.list.size) return null;
+    var out = [], t = now();
+    RQ.list.forEach(function (r) {
+      if (r.to !== c || r.sent.has(pid) || t - r.at > 40000) return;
+      r.sent.add(pid);
+      out.push({ id: r.id, k: r.k, f: r.f, n: pidName(r.f) });
+    });
+    return out.length ? out : null;
+  }
+  function dipAnswer(pid, cid, m) {
+    var g = game(), h = H(); if (!g || !h) return;
+    var r = RQ.list.get(m.id | 0);
+    if (!r || r.to !== cid) return;
+    RQ.list.delete(r.id);
+    if (now() - r.at > 45000) { tellC(cid, '신청 시간이 지났어요.'); return; }
+    if (!g.mpHumans.has(r.f) || !g.mpHumans.has(r.to)) return;
+    if (!m.ok) { tellC(r.f, pidName(r.to) + '님이 ' + (r.k === 'mg' ? '합병' : '동맹') + ' 신청을 거절했어요.'); tellC(cid, '신청을 거절했어요.'); return; }
+    if (r.k === 'al') {
+      g.alliances.add(g.allianceKey(r.f, r.to));
+      tellC(r.f, pidName(r.to) + '님(' + cName(r.to) + ')과 동맹을 맺었어요.');
+      tellC(r.to, pidName(r.f) + '님(' + cName(r.f) + ')과 동맹을 맺었어요.');
+      return;
+    }
+    var keep = m.keep === r.f ? r.f : r.to, gone = keep === r.f ? r.to : r.f;
+    doMerge(g, h, gone, keep);
+  }
+  function doMerge(g, h, gone, keep) {
+    var T = g.territories, n = 0;
+    T.forEach(function (t) { if (t.owner === gone) { t.owner = keep; if (t.isCapital) t.isCapital = false; t.captureAnim = 1; n++; } });
+    g.marchingUnits.forEach(function (u) { if (u.factionId === gone) u.factionId = keep; });
+    g.dispatchQueues.forEach(function (q) { if (q.factionId === gone) q.factionId = keep; });
+    Array.from(g.alliances).forEach(function (k) { var p = k.split('|'); if (p[0] === gone || p[1] === gone) g.alliances.delete(k); });
+    var hs = g.mpHS;
+    if (hs[keep] && hs[gone]) {
+      var add = CTX === gone ? g.gold : (hs[gone].gold || 0);
+      hs[keep].gold += add; if (CTX === keep) g.gold += add;
+      hs[keep].cdef = hs[keep].cdef || hs[gone].cdef;
+    }
+    delete hs[gone];
+    g.mpHumans.delete(gone);
+    delete W.st[gone]; delete W.byCid[gone];
+    var names = [];
+    h.players.forEach(function (p) { if (p.c === gone || p.c === keep) names.push(p.n); if (p.c === gone) { if (!p.c0) p.c0 = gone; p.c = keep; } });
+    RQ.list.forEach(function (r, id) { if (r.f === gone || r.to === gone) RQ.list.delete(id); });
+    var line = names.join(', ') + '님이 ' + cName(keep) + '(으)로 합쳤어요. 땅 ' + n + '곳이 합쳐졌고 이제 같이 움직여요.';
+    tellC(keep, line);
+    g.minimapDirty = true;
+    W.base = new Map();   // 모두에게 처음부터 다시 보내요
+    publish(true);
+  }
+  function dipReset() {
+    RQ.list = new Map(); RQ.seen = new Set(); RQ.queue = []; dipClose();
+    var h = H(), changed = false;
+    if (h && M.isHost) h.players.forEach(function (p) { if (p.c0) { p.c = p.c0; delete p.c0; changed = true; } });
+    if (changed) { try { publish(true); } catch (e) {} }
+  }
+  // ---------- 참가자 화면 ----------
+  function dipRequest(k, o) {
+    var g = game(); if (!g || !M.inMatch) return;
+    if (W.role !== 'client') { toast('같이 하기 경기에서만 신청할 수 있어요.'); return; }
+    send1({ a: 'req', k: k === 'mg' ? 'mg' : 'al', o: o });
+    try { sfx.select(); } catch (e) {}
+  }
+  function dipSwitch(g, pc) {
+    var old = g.playerCountryId;
+    g.playerCountryId = pc;
+    try { g.selectedSources.clear(); g.selectedTargets.clear(); g.closeTowerPanel(); } catch (e) {}
+    g.minimapDirty = true;
+    if (old && old !== pc) toast('이제 ' + cName(pc) + '을(를) 같이 움직여요.');
+  }
+  function dipShow(list) {
+    list.forEach(function (r) { if (!RQ.seen.has(r.id)) { RQ.seen.add(r.id); r.at = now(); RQ.queue.push(r); } });
+    dipNext();
+  }
+  function dipClose() {
+    var el = $('dip-ask'); if (el) el.remove();
+    RQ.open = null;
+  }
+  function dipNext() {
+    if (RQ.open) return;
+    var r; while ((r = RQ.queue.shift())) { if (now() - r.at < 38000) break; }
+    if (!r) return;
+    var g = game(), mine = g && g.playerCountryId;
+    RQ.open = r;
+    var el = document.createElement('div'); el.id = 'dip-ask'; el.className = 'dip-ask';
+    var who = esc(r.n) + '님(' + esc(cName(r.f)) + ')';
+    var body = r.k === 'mg'
+      ? '<b>' + who + '이 합병을 신청했어요</b><p>합치면 두 사람이 한 나라를 같이 움직여요. 어느 나라로 합칠지 골라 주세요.</p>' +
+        '<div class="dip-btns"><button type="button" class="mp-btn" data-keep="' + esc(mine) + '">' + esc(cName(mine)) + '(으)로 합치기</button>' +
+        '<button type="button" class="mp-btn" data-keep="' + esc(r.f) + '">' + esc(cName(r.f)) + '(으)로 합치기</button>' +
+        '<button type="button" class="mp-btn ghost" data-no="1">거절</button></div>'
+      : '<b>' + who + '이 동맹을 신청했어요</b><p>동맹이 되면 서로 공격하지 않고 서로의 땅으로 병력을 보낼 수 있어요.</p>' +
+        '<div class="dip-btns"><button type="button" class="mp-btn" data-ok="1">동맹 맺기</button><button type="button" class="mp-btn ghost" data-no="1">거절</button></div>';
+    el.innerHTML = body + '<div class="dip-left" id="dip-left"></div>';
+    document.body.appendChild(el);
+    try { sfx.select(); } catch (e) {}
+    var tm = setInterval(function () {
+      var left = Math.ceil((38000 - (now() - r.at)) / 1000), l = $('dip-left');
+      if (left <= 0 || RQ.open !== r) { clearInterval(tm); if (RQ.open === r) { dipClose(); dipNext(); } return; }
+      if (l) l.textContent = left + '초 안에 답하지 않으면 거절돼요';
+    }, 500);
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button'); if (!b) return;
+      var keep = b.getAttribute('data-keep');
+      if (keep) send1({ a: 'rqa', id: r.id, ok: 1, keep: keep });
+      else if (b.getAttribute('data-ok')) send1({ a: 'rqa', id: r.id, ok: 1 });
+      else send1({ a: 'rqa', id: r.id, ok: 0 });
+      try { sfx.capture(); } catch (x) {}
+      clearInterval(tm); dipClose(); setTimeout(dipNext, 200);
+    });
+  }
+  M.dip = { request: dipRequest, cmd: function (c) { return send1(c); } };
   function wire() {
     if (!hookGame()) { setTimeout(wire, 50); return; }
+    document.querySelectorAll('.mp-vno').forEach(function (e) { e.textContent = VER; });
     var nm = $('mp-player-name'); var saved = ls('cbww_name'); if (nm && saved) nm.value = saved;
     document.querySelectorAll('#mode-tabs .mode-tab').forEach(function (b) {
       b.addEventListener('click', function () { try { sfx.select(); } catch (e) {} setTab(b.dataset.mode); });
@@ -7678,9 +8116,10 @@ if (document.readyState === 'loading') {
     ['여러 곳 고르기', ['Shift', '드래그']],
     ['스킬', ['1', '3', '4', '5']],
     ['막사 타격', ['막사 클릭', '목표 클릭']],
-    ['바다 건너기', ['부두 짓기', '건너편 클릭']],
+    ['바다 건너기', ['양쪽 부두', '출병']],
     ['모든 기지 강화', ['U']],
     ['화면 속 내 땅 전부', ['Q']],
+    ['내 땅으로 보내기', ['땅 고르기', '출병', '갈 곳 클릭']],
     ['내 수도로', ['Space']],
     ['수도 목록', ['Tab']],
     ['동맹 맺기', ['우클릭']]
@@ -7692,9 +8131,11 @@ if (document.readyState === 'loading') {
     ['동맹', '다른 나라 땅을 길게 누르기, 또는 외교 목록'],
     ['기지 강화', '내 땅을 한 번 누르면 이 사이드바 위에 나와요'],
     ['여러 곳 고르기', '왼쪽 아래 올가미 버튼'],
+    ['출병, 강화', '땅을 고르면 메뉴가 나와요. 출병을 누르고 갈 곳을 누르면 내 땅으로도 보내요'],
     ['스킬', '사이드바의 스킬을 누른 뒤 지도에서 목표 누르기'],
     ['특수부대 막사', '병력 1,000인 내 땅을 눌러 막사로 바꾸고, 막사를 누른 뒤 목표 한 곳 누르기'],
-    ['바다 건너기', '병력 1,000인 바닷가 땅을 눌러 부두 짓기, 건너편 바닷가 땅 누르기']
+    ['바다 건너기', '병력 1,000인 바닷가 땅을 눌러 부두를 짓고 건너편을 고르면, 그다음부터 병력을 보낼 수 있어요'],
+    ['수도 자동 방어', '사이드바 스킬 아래 스위치']
   ];
   function chip(t) { return '<span class="key-chip">' + esc(t) + '</span>'; }
   var SVG = {
@@ -7725,10 +8166,12 @@ if (document.readyState === 'loading') {
             '<div class="sb-li sb-net"><span>연결</span><b id="st-net">-</b></div>' +
           '</div>' +
         '</section>' +
+        '<section class="sb-card sb-ordcard" id="sb-ord-card" hidden><div id="sb-ord"></div></section>' +
         '<section class="sb-card sb-selcard" id="sb-sel-card" hidden><div id="sb-sel"></div></section>' +
         '<section class="sb-card"><div class="sb-title">스킬<span class="sb-sub" id="sb-gold2"></span></div><div id="sb-skills"></div>' +
           '<div class="sb-title sb-t2">한 번에 보낼 병력<span class="sb-sub" id="sb-ratio-v"></span></div>' +
-          '<div class="sb-seg" id="sb-ratio"><button type="button" data-v="25">25%</button><button type="button" data-v="50">50%</button><button type="button" data-v="70">70%</button><button type="button" data-v="100">100%</button></div></section>' +
+          '<div class="sb-seg" id="sb-ratio"><button type="button" data-v="25">25%</button><button type="button" data-v="50">50%</button><button type="button" data-v="70">70%</button><button type="button" data-v="100">100%</button></div>' +
+          '<div class="sb-tog"><div><b>수도 자동 방어</b><em>적이 수도 10칸 안에 오면 수도가 쏴요. 한 발에 1G</em></div><button type="button" class="sb-switch" id="sb-cdef" role="switch" aria-checked="false" aria-label="수도 자동 방어"><i></i></button></div></section>' +
         '<section class="sb-card"><div class="sb-title">지도</div><div id="sb-map"></div></section>' +
         '<section class="sb-card"><div class="sb-title"><span id="lb-title">국가 순위</span><span class="sb-sub" id="lb-sub"></span></div><div id="lb-rows"></div></section>' +
         '<section class="sb-card"><div class="sb-title">전투 소식</div><div id="sb-feed"><div class="sb-empty">아직 소식이 없어요.</div></div></section>' +
@@ -7743,9 +8186,20 @@ if (document.readyState === 'loading') {
     $('sb-close').addEventListener('click', function () { setOpen(false, true); });
     tab.addEventListener('click', function () { setOpen(true, true); });
     $('sb-dip').addEventListener('click', function (e) {
+      var g = window.game; if (!g || !g.isRunning) return;
+      var r = e.target.closest && e.target.closest('button[data-req]');
+      if (r) {
+        var M = mp();
+        if (M && M.dip) M.dip.request(r.getAttribute('data-req'), r.getAttribute('data-to'));
+        return;
+      }
       var b = e.target.closest && e.target.closest('button[data-ally]'); if (!b) return;
-      var g = window.game; if (!g || !g.isRunning || !g.toggleAllianceWith) return;
+      if (!g.toggleAllianceWith) return;
       g.toggleAllianceWith(b.getAttribute('data-ally')); SB.lastDip = ''; tick();
+    });
+    $('sb-cdef').addEventListener('click', function () {
+      var g = window.game; if (!g || !g.isRunning || !g.setCapDef) return;
+      g.setCapDef(!g.capDefOn()); syncCdef();
     });
     $('sb-ratio').addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button[data-v]'); if (!b) return;
@@ -7753,6 +8207,7 @@ if (document.readyState === 'loading') {
       if (p) p.click();
       var pop = $('ratio-popover'); if (pop) pop.classList.add('hidden');
       syncRatio();
+    syncCdef();
     });
     watchPanel('tower-panel', 'sb-sel-card', true);
     watchPanel('capitals-panel', 'sb-cap-card', false);
@@ -7777,6 +8232,11 @@ if (document.readyState === 'loading') {
     $('sb-ratio-v').textContent = v + '%';
     var bs = $('sb-ratio').querySelectorAll('button');
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', +bs[i].getAttribute('data-v') === v);
+  }
+  function syncCdef() {
+    var g = window.game, b = $('sb-cdef'); if (!g || !b || !g.capDefOn) return;
+    var on = !!g.capDefOn();
+    b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
   }
   function watchPanel(pid, cid, toTop) {
     var p = $(pid), c = $(cid); if (!p || !c || !window.MutationObserver) return;
@@ -7867,7 +8327,20 @@ if (document.readyState === 'loading') {
     g.alliances && g.alliances.forEach && R.list.forEach(function (e) { if (e.id !== me && g.areAllied(e.id, me)) seen[e.id] = 1; });
     var ids = Object.keys(seen).filter(function (id) { return R.cnt[id]; });
     ids.sort(function (a, b) { return (R.cnt[b] || 0) - (R.cnt[a] || 0); });
-    var html = ids.slice(0, 12).map(function (id) {
+    var M = mp(), humans = {}, hn = {};
+    if (M && M.inMatch && g.mpHumansC) {
+      (Array.isArray(g.mpHumansC) ? g.mpHumansC : Array.from(g.mpHumansC)).forEach(function (c) { if (c !== me && R.cnt[c]) humans[c] = 1; });
+      (M.players || []).forEach(function (p) { if (p && p.c) hn[p.c] = p.n || p.name || ''; });
+    }
+    var hids = Object.keys(humans).sort(function (a, b) { return (R.cnt[b] || 0) - (R.cnt[a] || 0); });
+    ids = ids.filter(function (id) { return !humans[id]; });
+    var human = hids.map(function (id) {
+      var c = C(id) || {}, al = g.areAllied(id, me);
+      return '<div class="sb-dip sb-dipp"><span class="lb-bar" style="background:' + esc(c.color || '#64748b') + '"></span><span class="lb-name">' + esc(c.name || id) + (hn[id] ? '<small>' + esc(hn[id]) + '</small>' : '') + '</span><span class="lb-val">' + (R.cnt[id] || 0) + '곳</span>' +
+        '<span class="sb-dipb">' + (al ? '<button type="button" class="sb-btn on" data-ally="' + esc(id) + '">동맹 끊기</button>' : '<button type="button" class="sb-btn" data-req="al" data-to="' + esc(id) + '">동맹 신청</button>') +
+        '<button type="button" class="sb-btn" data-req="mg" data-to="' + esc(id) + '">합병 신청</button></span></div>';
+    }).join('');
+    var html = (human ? '<div class="sb-dipt">같이 하는 사람</div>' + human + (ids.length ? '<div class="sb-dipt">컴퓨터 나라</div>' : '') : '') + ids.slice(0, 12).map(function (id) {
       var c = C(id) || {}, al = g.areAllied(id, me);
       return '<div class="sb-dip"><span class="lb-bar" style="background:' + esc(c.color || '#64748b') + '"></span><span class="lb-name">' + esc(c.name || id) + '</span><span class="lb-val">' + (R.cnt[id] || 0) + '곳</span>' +
         '<button type="button" class="sb-btn' + (al ? ' on' : '') + '" data-ally="' + esc(id) + '">' + (al ? '동맹 끊기' : '동맹') + '</button></div>';
