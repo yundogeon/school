@@ -1517,6 +1517,11 @@
         .cb-tablet body:not(.sb-open) .tb-quick { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
         .cb-tablet.cb-port body:not(.sb-open) .tb-quick { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
         .cb-tablet.cb-port .sb-x svg { transform: rotate(90deg); }
+
+        /* 부담 나누기 */
+        .sh-man { display: flex; flex-direction: column; gap: 6px; }
+        .sh-man .set-row .sh-pct { flex: 0 0 82px; }
+        .sh-note { font-size: 12px; font-weight: 600; line-height: 1.45; color: rgba(255, 255, 255, 0.78); }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
@@ -1757,6 +1762,18 @@
                         <button type="button" class="pill-choice" id="hb-btn-speed">속도 1x</button>
                         <button type="button" class="pill-choice" id="hb-btn-top10">TOP 10 발표</button>
                     </div>
+                </div>
+                <div id="hb-share" class="hb-panel glass mpx">
+                    <div class="hb-head"><span>부담 나누기</span><span class="hb-chip" id="hb-sh-chip">자동</span></div>
+                    <div class="set-row"><span>방식</span>
+                        <div class="mini-pills" id="hb-sh-mode"><button type="button" data-v="1">자동</button><button type="button" data-v="0">직접 정하기</button></div>
+                    </div>
+                    <div id="hb-sh-man" class="sh-man hidden">
+                        <div class="set-row"><span>호스트</span><select id="hb-sh-h" class="mp-input mini-select sh-pct"></select></div>
+                        <div class="set-row"><span>도우미 1</span><select id="hb-sh-a" class="mp-input mini-select"></select><select id="hb-sh-ap" class="mp-input mini-select sh-pct"></select></div>
+                        <div class="set-row"><span>도우미 2</span><select id="hb-sh-b" class="mp-input mini-select"></select><select id="hb-sh-bp" class="mp-input mini-select sh-pct"></select></div>
+                    </div>
+                    <div class="sh-note" id="hb-sh-note"></div>
                 </div>
                 <div id="hb-pick-wrap" class="hb-panel glass hb-grow mpx">
                     <div class="hb-head"><span>나라 현황</span><span class="hb-chip" id="hb-free-count"></span></div>
@@ -6328,7 +6345,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.17-10';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.17-11';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -6534,7 +6551,7 @@ if (document.readyState === 'loading') {
   function ensurePeer() {
     if (M.peer) return Promise.resolve(M.peer);
     if (M.peerP) return M.peerP;
-    M.peerP = net().open(null).then(function (p) { M.peer = p; M.peerP = null; p.onConn(function (c) { c.close(); }); return p; },
+    M.peerP = net().open(null).then(function (p) { M.peer = p; M.peerP = null; p.onConn(function (c) { if (RC.on) relayAccept(c); else c.close(); }); return p; },
       function (e) { M.peerP = null; throw e; });
     return M.peerP;
   }
@@ -6685,7 +6702,8 @@ if (document.readyState === 'loading') {
     if (!H()) return;
     if (now_) { clearTimeout(pubT); pubT = null; doPublish(); return; }
     if (pubT) return;
-    pubT = setTimeout(function () { pubT = null; doPublish(); }, 60);
+    // 한꺼번에 많이 들어올 때는 모아서 한 번에 알려요
+    pubT = setTimeout(function () { pubT = null; doPublish(); }, H().pc.size > 8 ? 250 : 60);
   }
   function publishLazy() {
     if (pubLazyT || pubT) return;
@@ -6721,6 +6739,7 @@ if (document.readyState === 'loading') {
     if (m.t === 'P') { c.send({ t: 'I', info: info() }); return; }
     if (m.t === 'H') return;
     if (m.t === 'J') { hostJoin(c, m); return; }
+    if (c.pid && h.pc.get(c.pid) === c && (m.t === 'RA' || m.t === 'RD' || m.t === 'RX')) { shareHostMsg(c, m); return; }
     if (c.pid && h.pc.get(c.pid) === c) hostHandle(c.pid, m);
   }
   function hostJoin(c, m) {
@@ -6750,6 +6769,7 @@ if (document.readyState === 'loading') {
     h.conns.delete(c);
     if (c.pid && h.pc.get(c.pid) === c) {
       h.pc.delete(c.pid);
+      shareOnClose(c.pid);
       var p = h.players.get(c.pid);
       if (p) { p.on = false; p.offAt = now(); }
       publish();
@@ -6894,6 +6914,7 @@ if (document.readyState === 'loading') {
     else if (field === 'name') r.name = String(val).slice(0, 20);
     else if (field === 'paused') r.paused = !!val;
     else if (field === 'speed') r.speed = val === 2 ? 2 : 1;
+    else if (field === 'share') { r.share = shareClean(val); RL.key = ''; }
     else return;
     publish();
   }
@@ -6952,7 +6973,10 @@ if (document.readyState === 'loading') {
     c.onClose(function () { if (M.hostConn === c) onHostLost(); });
   }
   function onGuestData(m) {
-    if (m.t === 'W' || m.t === 'WL') clientMsg(m);
+    if (m.t === 'W') { relayFeed(m); clientMsg(relayOwn(m)); }
+    else if (m.t === 'WL') clientMsg(m);
+    else if (m.t === 'RL') relayRole(m);
+    else if (m.t === 'RV') relayConnect(m);
     else if (m.t === 'S' && m.s) applyState(m.s);
     else if (m.t === 'T') toast(String(m.m || ''));
     else if (m.t === 'K') { M.leaving = true; ss('cbww_room', null); dropHost(); leaveLocal('호스트가 나를 방에서 내보냈어요.'); }
@@ -7365,14 +7389,15 @@ if (document.readyState === 'loading') {
               W._info = inf;
               F.setDoc(myRef, { room: true, at: now(), o: tok, info: inf }).catch(function () {});
             },
-            connect: function (target, ms) {
+            connect: function (target, ms, opt) {
               return new Promise(function (ok, no) {
                 var settled = false, C = null, tAll = null;
                 function fail(e) { if (settled) return; settled = true; clearTimeout(tAll); if (C) { C._acc = null; C.close(); } no(e || new Error('fail')); }
                 tAll = setTimeout(function () { fail(new Error('timeout')); }, (ms || 8000) + 4000);
-                F.getDoc(F.doc(db, FS_COL, target)).then(async function (snap) {
-                  var v = snap.exists() ? snap.data() : null;
-                  if (!v || now() - (v.at || 0) > FS_ALIVE) { var er = new Error('peer-unavailable'); er.type = 'peer-unavailable'; fail(er); return; }
+                (opt && opt.peer ? Promise.resolve(null) : F.getDoc(F.doc(db, FS_COL, target))).then(async function (snap) {
+                  var v = snap && snap.exists() ? snap.data() : null;
+                  // 참가자 기기(도우미)는 방 문서가 없어요. 받은편지함으로 바로 신호를 보내요.
+                  if (!(opt && opt.peer) && (!v || now() - (v.at || 0) > FS_ALIVE)) { var er = new Error('peer-unavailable'); er.type = 'peer-unavailable'; fail(er); return; }
                   if (settled) return;
                   C = mkConn(target, 'k' + rid(10));
                   var pc = newPc(), offer = null;
@@ -7609,6 +7634,7 @@ if (document.readyState === 'loading') {
       hide('hb-btn-final', !(st === 'ended' && r.top && r.top.final));
       var pb = $('hb-btn-pause'); if (pb) pb.textContent = r.paused ? '경기 다시 하기' : '전체 멈춤';
       var spb = $('hb-btn-speed'); if (spb) spb.textContent = '속도 ' + (r.speed === 2 ? '2x' : '1x');
+      renderShare(r);
       hbClock();
     } else {
       $('rm-title').textContent = r.name || '방';
@@ -7625,6 +7651,28 @@ if (document.readyState === 'loading') {
     }
   }
 
+  function renderShare(r) {
+    var S = (r && r.share) || {}, man = S.auto === 0;
+    setPills('hb-sh-mode', man ? 0 : 1);
+    hide('hb-sh-man', !man);
+    $('hb-sh-chip').textContent = man ? '직접' : '자동';
+    var opts = [['', '고르지 않음']];
+    M.players.forEach(function (p, pid) { opts.push([pid, p.n + (p.c ? ' · ' + cName(p.c) : '')]); });
+    ['hb-sh-a', 'hb-sh-b'].forEach(function (id) {
+      var el = $(id); if (!el || document.activeElement === el) return;
+      var key = JSON.stringify(opts);
+      if (el._k !== key) { el._k = key; el.innerHTML = ''; opts.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); }); }
+    });
+    var setV = function (id, v) { var el = $(id); if (el && document.activeElement !== el) el.value = String(v); };
+    if (man) { setV('hb-sh-h', S.h | 0); setV('hb-sh-a', S.a || ''); setV('hb-sh-ap', S.ap | 0); setV('hb-sh-b', S.b || ''); setV('hb-sh-bp', S.bp | 0); }
+    var rest = man ? Math.max(0, 100 - (S.h | 0) - (S.a ? S.ap | 0 : 0) - (S.b ? S.bp | 0 : 0)) : 0;
+    var txt = man
+      ? '호스트 ' + (S.h | 0) + '%' + (S.a ? ', 도우미 1 ' + (S.ap | 0) + '%' : '') + (S.b ? ', 도우미 2 ' + (S.bp | 0) + '%' : '') + (rest ? '. 나머지 ' + rest + '%는 다른 참가자들이 나눠 맡아요.' : '.')
+      : '9명부터는 호스트가 8명을 바로 맡고, 나머지는 다른 참가자들이 4명씩 나눠 맡아요.';
+    var st = r.status === 'playing' ? shareStatus() : null;
+    if (st) txt += ' 지금 도우미 ' + st.helpers + '명이 ' + st.via + '명에게 전하고, 호스트가 ' + st.direct + '명에게 바로 보내요' + (st.fb ? ', 서버를 거치는 사람 ' + st.fb + '명' : '') + '.';
+    var nt = $('hb-sh-note'); if (nt.textContent !== txt) nt.textContent = txt;
+  }
   function hbClock() {
     var r = M.room, el = $('hb-timer'); if (!el) return;
     if (!r || !r.startedAt || r.status === 'lobby') { el.textContent = '0:00'; return; }
@@ -8003,6 +8051,7 @@ if (document.readyState === 'loading') {
     worldStop();
     var hum = humansOf(h);
     if (!hum.length) return;
+    shareReset(); RL.ban = new Map();
     W.role = 'host'; W.round = r.round; W.base = new Map(); W.fx = []; W.st = {}; W.toasts = {}; W.uid = 0; W.endAt = 0; W.statAt = 0; W.ready = false;
     W.view = {}; W.vbuf = null;
     W.byCid = {}; hum.forEach(function (x) { W.byCid[x.c] = x.pid; W.st[x.c] = { out: false, win: false, n: 0 }; });
@@ -8082,7 +8131,7 @@ if (document.readyState === 'loading') {
   }
   if (GP) GP.mpAs = function (cid, fn) { if (W.role === 'host' && W.active && this.mpHS && this.mpHS[cid]) return asCountry(this, cid, fn); return fn(); };
   function worldStop() {
-    dipReset();
+    dipReset(); shareReset(); relayStop();
     clearInterval(W.timer); W.timer = null;
     clearTimeout(W.cqT); W.cqT = null; W.cq = [];
     var g = game();
@@ -8179,8 +8228,13 @@ if (document.readyState === 'loading') {
       V[o0 + 4] = (X.isCapital ? 1 : 0) | (X.isSpecOpsBase ? 2 : 0) | ((X.isGoldMine || X.mine) ? 4 : 0) | ((X.vk | 0) << 3);
       V[o0 + 5] = Math.ceil(X.specOpsTimer || 0);
     }
+    sharePlan(false);
+    var kfN = 0, KF_MAX = 4;
     h.pc.forEach(function (c, pid) {
       var p = h.players.get(pid); if (!c || !p || !p.c) return;
+      // 도우미가 대신 전해 주는 사람은 건너뛰어요
+      if (RL.att.has(pid)) return;
+      var isRel = RL.rel.has(pid) && RL.rel.get(pid).size > 0;
       var B = W.base.get(pid);
       if (B && B.c !== c) B = null;
       var direct = c.direct !== false;
@@ -8189,15 +8243,18 @@ if (document.readyState === 'loading') {
         if (W.kick[pid]) gap = direct ? 40 : 350;
         if (t - B.at < gap) return;
       }
+      // 처음 받는 사람이 한꺼번에 몰리면 0.1초마다 4명씩 나눠서 보내요
+      if (!B && kfN >= KF_MAX) return;
       W.kick[pid] = false;
       var kf = !B;
+      if (kf) kfN++;
       if (!B) { B = { c: c, t: new Float64Array(T.length * 6).fill(-9), u: new Map(), fx: W.fxSeq, al: null, dk: null, at: 0, n: 0 }; W.base.set(pid, B); }
       var msg = { t: 'W', r: W.round, ps: g.isPausedByHost ? 1 : 0, sp: g.gameSpeed };
       if (W.ack[pid]) msg.ak = W.ack[pid];
       if (kf) { msg.k = 1; msg.h = W.hash; msg.n = T.length; }
       var tr = [], bt = B.t, vw = W.view[pid], myI = oIdx(p.c);
       // 화면 밖의 남의 땅은 병력 숫자만 바뀐 경우 가끔(약 2초마다)만 보내요
-      var full = kf || !vw || (B.n % 10 === 0);
+      var full = kf || isRel || !vw || (B.n % 10 === 0);
       for (var a = 0; a < T.length; a++) {
         var o = a * 6;
         if (bt[o] === V[o] && bt[o + 1] === V[o + 1] && bt[o + 2] === V[o + 2] && bt[o + 3] === V[o + 3] && bt[o + 4] === V[o + 4] && bt[o + 5] === V[o + 5]) continue;
@@ -8210,12 +8267,12 @@ if (document.readyState === 'loading') {
       }
       if (tr.length) msg.tr = tr;
       {
-        var nu = [], seen = new Set(), up = [];
+        var nu = [], seen = new Set(), up = [], nuNew = [];
         for (var b = 0; b < U.length; b++) {
           var u = U[b], pw = Math.round(u.power * 10);
           seen.add(u.__id);
           var prev = B.u.get(u.__id);
-          if (prev === undefined) { if (!direct && nu.length >= 2700) continue; nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed) * (u.heli ? -1 : 1), pw, u.__cp === pid ? (u.__cq | 0) : 0, u.sf ? (u.uk || 1) : 0); B.u.set(u.__id, pw); }
+          if (prev === undefined) { if (!direct && nu.length >= 2700) continue; nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed) * (u.heli ? -1 : 1), pw, u.__cp === pid ? (u.__cq | 0) : 0, u.sf ? (u.uk || 1) : 0); B.u.set(u.__id, pw); if (isRel) nuNew.push(u); }
           else if (prev !== pw) { up.push(u.__id, pw); B.u.set(u.__id, pw); }
         }
         var rm = [];
@@ -8230,15 +8287,18 @@ if (document.readyState === 'loading') {
       if (B.al !== alKey) { msg.al = al; B.al = alKey; }
       if (B.dk !== dkKey) { msg.dk = dk; B.dk = dkKey; }
       var fx = [];
-      for (var f = 0; f < W.fx.length && fx.length < 60; f++) { var fe = W.fx[f]; if (fe.q > B.fx && (!fe.to || fe.to === p.c)) fx.push(fe.e); }
+      var fxo = [];
+      for (var f = 0; f < W.fx.length && fx.length < 60; f++) { var fe = W.fx[f]; if (fe.q > B.fx && (!fe.to || fe.to === p.c)) { if (isRel && fe.to) fxo.push(fe.e); else fx.push(fe.e); } }
       B.fx = W.fxSeq;
       if (fx.length) msg.fx = fx;
+      if (fxo.length) msg.fxo = fxo;
       var hs = g.mpHS[p.c] || { gold: 0, shield: 0 }, st = W.st[p.c] || {};
       msg.me = [Math.floor(hs.gold), Math.round(hs.shield * 10), st.out ? 1 : 0, st.win ? 1 : 0];
       var ts = W.toasts[p.c]; if (ts && ts.length) { msg.ts = ts.slice(-3); W.toasts[p.c] = []; }
       if (B.pc !== p.c) { msg.pc = p.c; B.pc = p.c; }
       var rq = dipFor(p.c, pid); if (rq) msg.rq = rq;
-      if (kf) msg.hu = Array.from(g.mpHumans);
+      if (kf || isRel) { var huK = Array.from(g.mpHumans).join(','); if (kf || B.hu !== huK) { msg.hu = Array.from(g.mpHumans); B.hu = huK; } }
+      if (isRel) shareFill(msg, pid, g, nuNew);
       B.at = t;
       // 바로 연결이 아닐 때는 서버 한 칸 크기(3만 자)를 넘지 않게 나눠 보내요
       if (!direct) {
@@ -8261,8 +8321,8 @@ if (document.readyState === 'loading') {
     var g = game(), h = H();
     if (!g || !h || W.role !== 'host' || !W.active) return;
     if (m.a === 'b') { (m.l || []).slice(0, 400).forEach(function (x) { if (x && typeof x === 'object') worldCmd(pid, cid, x); }); return; }
-    if (typeof m.q === 'number' && m.q > (W.ack[pid] || 0)) { W.ack[pid] = m.q; kickSend(pid); }
-    if (m.a === 'kf') { W.base.delete(pid); return; }
+    if (typeof m.q === 'number' && m.q > (W.ack[pid] || 0)) { W.ack[pid] = m.q; kickSend(shareKick(pid)); }
+    if (m.a === 'kf') { if (RL.att.has(pid)) { RL.kfq.add(pid); kickSend(RL.att.get(pid)); } else W.base.delete(pid); return; }
     if (m.a === 'vw') {
       var v = m.v;
       if (Array.isArray(v) && v.length === 4 && v.every(function (n) { return typeof n === 'number' && isFinite(n); })) {
@@ -8423,6 +8483,7 @@ if (document.readyState === 'loading') {
     W.timer = setInterval(clientWatch, 200);
   }
   function clientWatch() {
+    relayWatch();
     var g = game();
     if (W.role !== 'client' || !M.inMatch) return;
     if (W.wait) {
@@ -8609,7 +8670,7 @@ if (document.readyState === 'loading') {
   function netShow(g) {
     var c = M.hostConn; if (!c) return;
     var d = c.direct !== false, ms = Math.round(W.rtt || 0);
-    var txt = (d ? '바로 연결' : '서버 경유') + (ms ? ' · 반응 ' + (ms < 1000 ? ms + 'ms' : (ms / 1000).toFixed(1) + '초') : '');
+    var txt = (d ? '바로 연결' : '서버 경유') + (ms ? ' · 반응 ' + (ms < 1000 ? ms + 'ms' : (ms / 1000).toFixed(1) + '초') : '') + relayText();
     var el = $('st-net');
     if (el && el.textContent !== txt) { el.textContent = txt; el.className = d ? 'ok' : 'warn'; }
     var mode = d ? 'd' : 'f';
@@ -8622,6 +8683,370 @@ if (document.readyState === 'loading') {
     }
   }
   window.__cbwwWorld = W;
+  // ---------- 부담 나누기 (도우미 기기가 다른 참가자에게 세상 소식을 대신 전해 줘요) ----------
+  // 세상을 계산하는 일은 호스트 기기 한 곳에서만 해요. 도우미는 호스트에게서 받은 소식을
+  // 자기에게 맡겨진 참가자들에게 그대로 나눠 보내서, 호스트가 26명에게 하나하나 보내는 일을 덜어 줘요.
+  // 바로 연결(기기끼리)일 때만 도우미를 거쳐요. 서버를 거치는 사람은 지금처럼 호스트가 맡아요.
+  var SH_AUTO_HOST = 8;     // 자동일 때 호스트가 바로 맡는 사람 수
+  var SH_AUTO_EACH = 4;     // 자동 도우미 한 명이 맡는 사람 수
+  var RL = { rel: new Map(), want: new Map(), att: new Map(), ban: new Map(), pb: new Map(), kfq: new Set(), planAt: 0, key: '' };
+  // 참가자 쪽: RC = 내가 도우미일 때, RV = 내가 도우미에게서 받을 때
+  var RC = { on: false, want: new Set(), cl: new Map(), mir: null, pp: {}, kfAt: 0 };
+  var RV = { c: null, id: null, tok: '', ok: false, at: 0 };
+  window.__cbwwShare = { RL: RL, RC: RC, RV: RV, set: function (v) { hostSet('share', v); } };
+
+  function shareReset() {
+    RL.rel = new Map(); RL.want = new Map(); RL.att = new Map(); RL.pb = new Map(); RL.kfq = new Set(); RL.planAt = 0; RL.key = '';
+  }
+  function shareSettings(r) {
+    var s = (r && r.share) || {};
+    if (s.auto !== 0) return { auto: true };
+    return { auto: false, h: s.h | 0, a: s.a || '', ap: s.ap | 0, b: s.b || '', bp: s.bp | 0 };
+  }
+  function shareClean(v) {
+    if (!v || v.auto !== 0) return { auto: 1 };
+    var c = function (n) { n = Math.round((+n || 0) / 5) * 5; return Math.max(0, Math.min(100, n)); };
+    var o = { auto: 0, h: c(v.h), a: String(v.a || '').slice(0, 24), ap: c(v.ap), b: String(v.b || '').slice(0, 24), bp: c(v.bp) };
+    if (!o.a) o.ap = 0; if (!o.b || o.b === o.a) { o.b = ''; o.bp = 0; }
+    // 합이 100을 넘으면 호스트 몫부터 줄여요
+    var over = o.h + o.ap + o.bp - 100;
+    if (over > 0) { var d = Math.min(over, o.h); o.h -= d; over -= d; }
+    if (over > 0) { var d2 = Math.min(over, o.bp); o.bp -= d2; over -= d2; }
+    if (over > 0) o.ap -= over;
+    return o;
+  }
+  function shareKick(pid) { var r = RL.att.get(pid); return r || pid; }
+  function shareDetach(pid, ban) {
+    var r = RL.att.get(pid);
+    if (r) { var s = RL.rel.get(r); if (s) s.delete(pid); RL.att.delete(pid); }
+    W.base.delete(pid);
+    if (ban) RL.ban.set(pid, now() + ban);
+  }
+  function sendTo(pid, o) { var h = H(), c = h && h.pc.get(pid); if (c) c.send(o); }
+
+  // 호스트: 누가 누구에게 전할지 정해요 (사람이 바뀌거나 설정이 바뀔 때만 다시 정해요)
+  function sharePlan(force) {
+    var h = H(); if (!h || !W.active || W.role !== 'host') return;
+    var t = now();
+    if (!force && t - RL.planAt < 2000) return;
+    RL.planAt = t;
+    var S = shareSettings(h.room), el = [];
+    h.players.forEach(function (p, pid) {
+      var c = h.pc.get(pid);
+      if (p.c && c && c.direct !== false && c.peer && !((RL.ban.get(pid) || 0) > t)) el.push(pid);
+    });
+    el.sort(function (x, y) { var a = h.players.get(x), b = h.players.get(y); return (a.t - b.t) || (x < y ? -1 : 1); });
+    var key = JSON.stringify([S, el]);
+    if (!force && key === RL.key) return;
+    RL.key = key;
+    // 도우미별로 맡을 사람 수
+    var cap = new Map(), helpers = [];
+    var des = [];
+    if (!S.auto) {
+      if (S.a && S.ap > 0 && el.indexOf(S.a) >= 0) des.push([S.a, S.ap]);
+      if (S.b && S.bp > 0 && el.indexOf(S.b) >= 0 && S.b !== S.a) des.push([S.b, S.bp]);
+    }
+    var desIds = des.map(function (d) { return d[0]; });
+    var cl = el.filter(function (pid) { return desIds.indexOf(pid) < 0; });
+    var N = cl.length, nH;
+    if (S.auto) nH = Math.min(N, SH_AUTO_HOST);
+    else {
+      nH = Math.round(N * S.h / 100);
+      des.forEach(function (d) { cap.set(d[0], Math.round(N * d[1] / 100)); helpers.push(d[0]); });
+    }
+    var used = nH; cap.forEach(function (v) { used += v; });
+    if (used > N) { var cut = used - N; if (nH >= cut) nH -= cut; else { cut -= nH; nH = 0; helpers.forEach(function (x) { var v = cap.get(x), d = Math.min(v, cut); cap.set(x, v - d); cut -= d; }); } }
+    used = nH; cap.forEach(function (v) { used += v; });
+    // 남은 사람은 다른 참가자(자동 도우미)들이 나눠 맡아요. 자동 도우미는 호스트가 바로 챙겨요.
+    var rest = N - used, autoN = rest > 0 ? Math.ceil(rest / (SH_AUTO_EACH + 1)) : 0;
+    // 자동 도우미는 지금 도우미인 사람을 먼저, 그다음 먼저 들어온 사람 순서로
+    var pool = cl.slice();
+    var prevAuto = pool.filter(function (pid) { return RL.rel.has(pid) && desIds.indexOf(pid) < 0; });
+    var autos = prevAuto.slice(0, autoN);
+    for (var i = 0; autos.length < autoN && i < pool.length; i++) if (autos.indexOf(pool[i]) < 0) autos.push(pool[i]);
+    autos.forEach(function (x) { cap.set(x, SH_AUTO_EACH); helpers.push(x); });
+    var served = cl.filter(function (pid) { return autos.indexOf(pid) < 0; });
+    // 이미 붙어 있는 짝은 되도록 그대로 둬요
+    var plan = new Map(), load = new Map();
+    helpers.forEach(function (x) { load.set(x, 0); });
+    served.forEach(function (pid) {
+      var r = RL.want.get(pid);
+      if (r && cap.has(r) && load.get(r) < cap.get(r)) { plan.set(pid, r); load.set(r, load.get(r) + 1); }
+    });
+    var fill = served.filter(function (pid) { return !plan.has(pid); });
+    // 호스트 몫(nH)을 먼저 비워 두고, 나머지를 도우미에게
+    var hostCount = served.length - plan.size;
+    fill.forEach(function (pid) {
+      if (hostCount <= nH) return;
+      for (var k = 0; k < helpers.length; k++) {
+        var x = helpers[k];
+        if (load.get(x) < cap.get(x)) { plan.set(pid, x); load.set(x, load.get(x) + 1); hostCount--; return; }
+      }
+    });
+    // 적용
+    var newRel = new Map();
+    helpers.forEach(function (x) { newRel.set(x, []); });
+    plan.forEach(function (r, pid) { newRel.get(r).push(pid); });
+    RL.rel.forEach(function (set, r) {
+      if (!newRel.has(r) || !newRel.get(r).length) {
+        set.forEach(function (q) { RL.att.delete(q); W.base.delete(q); });
+        RL.rel.delete(r);
+        sendTo(r, { t: 'RL', on: 0 });
+        W.base.delete(r);
+      }
+    });
+    newRel.forEach(function (ids, r) {
+      if (!ids.length) return;
+      var first = !RL.rel.has(r);
+      if (first) { RL.rel.set(r, new Set()); W.base.delete(r); }
+      var set = RL.rel.get(r);
+      set.forEach(function (q) { if (ids.indexOf(q) < 0) { set.delete(q); RL.att.delete(q); W.base.delete(q); } });
+      sendTo(r, { t: 'RL', on: 1, ids: ids });
+    });
+    var all = new Set(); RL.want.forEach(function (r, q) { all.add(q); }); plan.forEach(function (r, q) { all.add(q); });
+    all.forEach(function (q) {
+      var was = RL.want.get(q), nw = plan.get(q);
+      if (was === nw) return;
+      if (nw) {
+        RL.want.set(q, nw);
+        var rc = h.pc.get(nw);
+        sendTo(q, { t: 'RV', id: rc ? rc.peer : null });
+      } else { RL.want.delete(q); sendTo(q, { t: 'RV', id: null }); }
+      if (RL.att.get(q) && RL.att.get(q) !== nw) shareDetach(q, 0);
+    });
+  }
+  // 호스트: 도우미 기기에서 온 알림
+  function shareHostMsg(c, m) {
+    var h = H(); if (!h || !c.pid) return false;
+    if (m.t === 'RA') {
+      var q = String(m.p || '');
+      if (RL.want.get(q) === c.pid && RL.rel.has(c.pid)) {
+        RL.att.set(q, c.pid); RL.rel.get(c.pid).add(q); W.base.delete(q);
+      } else sendTo(c.pid, { t: 'RL', on: 1, ids: Array.from(RL.want.keys()).filter(function (x) { return RL.want.get(x) === c.pid; }) });
+      return true;
+    }
+    if (m.t === 'RD') { var q2 = String(m.p || ''); if (RL.att.get(q2) === c.pid) shareDetach(q2, 0); return true; }
+    if (m.t === 'RX') {
+      // 도우미와 연결이 안 되면 잠시 호스트가 바로 맡아요
+      shareDetach(c.pid, 90000);
+      RL.want.delete(c.pid);
+      RL.key = '';
+      return true;
+    }
+    return false;
+  }
+  function shareOnClose(pid) {
+    if (!pid) return;
+    shareDetach(pid, 0);
+    RL.want.delete(pid);
+    var set = RL.rel.get(pid);
+    if (set) { set.forEach(function (q) { RL.att.delete(q); W.base.delete(q); }); RL.rel.delete(pid); }
+    RL.key = '';
+  }
+  // 호스트: 도우미에게 보내는 소식에 맡긴 사람들 몫을 붙여요
+  function shareFill(msg, rpid, g, nuNew) {
+    var h = H(), set = RL.rel.get(rpid); if (!set) return;
+    var pp = {}, any = false, uq = [];
+    set.forEach(function (q) {
+      var pq = h.players.get(q); if (!pq || !pq.c) return;
+      var o = {}, Bq = RL.pb.get(q);
+      if (!Bq) { Bq = { pc: null, fx: W.fxSeq }; RL.pb.set(q, Bq); }
+      if (W.ack[q]) o.ak = W.ack[q];
+      var hs = g.mpHS[pq.c] || { gold: 0, shield: 0 }, st = W.st[pq.c] || {};
+      o.me = [Math.floor(hs.gold), Math.round(hs.shield * 10), st.out ? 1 : 0, st.win ? 1 : 0];
+      var ts = W.toasts[pq.c]; if (ts && ts.length) { o.ts = ts.slice(-3); W.toasts[pq.c] = []; }
+      if (Bq.pc !== pq.c) { o.pc = pq.c; Bq.pc = pq.c; }
+      var rq = dipFor(pq.c, q); if (rq) o.rq = rq;
+      var fx = [];
+      for (var f = 0; f < W.fx.length && fx.length < 30; f++) { var fe = W.fx[f]; if (fe.q > Bq.fx && fe.to === pq.c) fx.push(fe.e); }
+      Bq.fx = W.fxSeq;
+      if (fx.length) o.fx = fx;
+      pp[q] = o; any = true;
+    });
+    for (var i = 0; i < nuNew.length; i++) { var u = nuNew[i]; if (u.__cp && set.has(u.__cp)) uq.push(u.__id, u.__cp, u.__cq | 0); }
+    if (any) msg.pp = pp;
+    if (uq.length) msg.uq = uq;
+    var kq = []; RL.kfq.forEach(function (q) { if (set.has(q)) kq.push(q); });
+    if (kq.length) { msg.kq = kq; kq.forEach(function (q) { RL.kfq.delete(q); }); }
+  }
+  function shareStatus() {
+    var h = H(); if (!h) return null;
+    var helpers = 0, via = 0, direct = 0, fb = 0;
+    RL.rel.forEach(function (set) { if (set.size) helpers++; via += set.size; });
+    h.players.forEach(function (p, pid) {
+      if (!p.c) return; var c = h.pc.get(pid); if (!c) return;
+      if (RL.att.has(pid)) return;
+      if (c.direct === false) fb++; else direct++;
+    });
+    return { helpers: helpers, via: via, direct: direct, fb: fb };
+  }
+
+  // ---------- 참가자 기기: 도우미 역할 ----------
+  function waitDirect(c, ms) {
+    return new Promise(function (res) {
+      if (!('direct' in c) || c.direct) { res(true); return; }
+      var t0 = now(), iv = setInterval(function () {
+        if (c.closed) { clearInterval(iv); res(false); return; }
+        if (c.direct) { clearInterval(iv); res(true); return; }
+        if (now() - t0 > ms) { clearInterval(iv); res(false); }
+      }, 150);
+    });
+  }
+  function relayRole(m) {
+    if (!m.on) {
+      RC.on = false;
+      RC.cl.forEach(function (c) { c.onClose(null); c.close(); });
+      RC.cl.clear(); RC.mir = null; RC.pp = {};
+      return;
+    }
+    RC.on = true; RC.want = new Set((m.ids || []).map(String));
+    RC.cl.forEach(function (c, q) { if (!RC.want.has(q)) { RC.cl.delete(q); c.onClose(null); c.close(); } });
+    ensurePeer().then(function (p) { p.onConn(relayAccept); }, function () {});
+  }
+  function relayAccept(c) {
+    if (!RC.on) { c.close(); return; }
+    var t = setTimeout(function () { if (!c.rpid) c.close(); }, 12000);
+    c.onData(function (m) {
+      if (m.t !== 'RJ' || c.rpid || c.pend) return;
+      var q = String(m.pid || '');
+      if (!RC.on || !RC.want.has(q) || m.key !== M.key) { clearTimeout(t); c.send({ t: 'RN' }); setTimeout(function () { c.close(); }, 200); return; }
+      c.pend = true;
+      waitDirect(c, 9000).then(function (ok) {
+        clearTimeout(t);
+        if (!ok || !RC.on || !RC.want.has(q)) { c.send({ t: 'RN' }); setTimeout(function () { c.close(); }, 200); return; }
+        var old = RC.cl.get(q); if (old && old !== c) { old.onClose(null); old.close(); }
+        c.rpid = q; RC.cl.set(q, c);
+        c.send({ t: 'RO' });
+        if (RC.mir) relayKey(c, q); else c.needK = true;
+        if (M.hostConn) M.hostConn.send({ t: 'RA', p: q });
+      });
+    });
+    c.onClose(function () {
+      if (c.rpid && RC.cl.get(c.rpid) === c) { RC.cl.delete(c.rpid); if (M.hostConn) M.hostConn.send({ t: 'RD', p: c.rpid }); }
+    });
+  }
+  function mirApply(m) {
+    var R = RC.mir;
+    if (m.k) R = RC.mir = { r: m.r, h: m.h, n: m.n, t: new Map(), u: new Map(), al: [], dk: [], hu: [], ps: 0, sp: 1 };
+    if (!R || R.r !== m.r) {
+      RC.mir = null;
+      if (M.hostConn && now() - RC.kfAt > 3000) { RC.kfAt = now(); M.hostConn.send({ t: 'Q', a: 'kf' }); }
+      return false;
+    }
+    if ('ps' in m) R.ps = m.ps; if ('sp' in m) R.sp = m.sp;
+    var tr = m.tr || [], i;
+    for (i = 0; i + 6 < tr.length; i += 7) R.t.set(tr[i], tr.slice(i + 1, i + 7));
+    if (m.u0) R.u.clear();
+    var un = m.un || [];
+    for (i = 0; i + 9 < un.length; i += 10) { var v = un.slice(i, i + 10); v[8] = 0; R.u.set(un[i], v); }
+    var up = m.up || [];
+    for (i = 0; i + 1 < up.length; i += 2) { var x = R.u.get(up[i]); if (x) x[7] = up[i + 1]; }
+    (m.ud || []).forEach(function (id) { R.u.delete(id); });
+    var ux = m.ux || [];
+    for (i = 0; i + 2 < ux.length; i += 3) { var y = R.u.get(ux[i]); if (y) { y[2] = ux[i + 1]; y[3] = ux[i + 2]; } }
+    if (m.al) R.al = m.al; if (m.dk) R.dk = m.dk; if (m.hu) R.hu = m.hu;
+    return true;
+  }
+  function relayKey(c, q) {
+    var R = RC.mir; if (!R) { c.needK = true; return; }
+    var tr = [], un = [];
+    R.t.forEach(function (v, i) { tr.push(i, v[0], v[1], v[2], v[3], v[4], v[5]); });
+    R.u.forEach(function (v) { for (var k = 0; k < 10; k++) un.push(v[k]); });
+    var o = { t: 'W', r: R.r, k: 1, h: R.h, n: R.n, ps: R.ps, sp: R.sp, tr: tr, al: R.al, dk: R.dk, hu: R.hu, u0: 1 };
+    if (un.length) o.un = un;
+    var last = RC.pp[q]; if (last) { if (last.me) o.me = last.me; if (last.pc) o.pc = last.pc; if (last.ak) o.ak = last.ak; }
+    c.needK = false;
+    c.send(o);
+  }
+  // 호스트에게서 받은 소식을 맡은 사람들에게 나눠 보내요
+  function relayFeed(m) {
+    if (!RC.on || m.t !== 'W') return;
+    var ok = mirApply(m);
+    var pp = m.pp || {}, uq = m.uq || [], kq = m.kq || [];
+    Object.keys(pp).forEach(function (q) {
+      var a = RC.pp[q] || (RC.pp[q] = {});
+      if (pp[q].me) a.me = pp[q].me; if (pp[q].pc) a.pc = pp[q].pc; if (pp[q].ak) a.ak = pp[q].ak;
+    });
+    if (!ok) return;
+    var base = { t: 'W', r: m.r };
+    ['ps', 'sp', 'tr', 'up', 'ud', 'ux', 'al', 'dk', 'hu', 'u0'].forEach(function (k) { if (k in m) base[k] = m[k]; });
+    var gfx = m.fx || [];
+    RC.cl.forEach(function (c, q) {
+      if (c.needK || kq.indexOf(q) >= 0) { relayKey(c, q); return; }
+      var o = Object.assign({}, base), mine = pp[q];
+      if (m.un) {
+        var un = m.un, patched = null;
+        for (var i = 0; i + 2 < uq.length; i += 3) if (uq[i + 1] === q) {
+          if (!patched) { patched = un.slice(); for (var z = 8; z < patched.length; z += 10) patched[z] = 0; }
+          for (var j = 0; j + 9 < patched.length; j += 10) if (patched[j] === uq[i]) { patched[j + 8] = uq[i + 2]; break; }
+        }
+        if (!patched) { patched = un.slice(); for (var z2 = 8; z2 < patched.length; z2 += 10) patched[z2] = 0; }
+        o.un = patched;
+      }
+      var fx = gfx;
+      if (mine) {
+        ['ak', 'me', 'ts', 'pc', 'rq'].forEach(function (k) { if (k in mine) o[k] = mine[k]; });
+        if (mine.fx) fx = gfx.concat(mine.fx);
+      }
+      if (fx.length) o.fx = fx;
+      c.send(o);
+    });
+  }
+  // 내 몫만 남겨서 내 화면에 써요
+  function relayOwn(m) {
+    if (!m.pp && !m.uq && !m.kq && !m.fxo) return m;
+    var o = Object.assign({}, m);
+    delete o.pp; delete o.uq; delete o.kq;
+    if (o.fxo) { o.fx = (o.fx || []).concat(o.fxo); delete o.fxo; }
+    return o;
+  }
+
+  // ---------- 참가자 기기: 도우미에게서 받기 ----------
+  function relayConnect(m) {
+    var id = m.id ? String(m.id) : null;
+    if (id && RV.id === id && RV.c && !RV.c.closed) return;
+    relayDrop(false);
+    if (!id) return;
+    var tok = RV.tok = rid(6);
+    RV.id = id; RV.ok = false; RV.at = now();
+    function fail(tell) {
+      if (RV.tok !== tok) return;
+      var c = RV.c; RV.c = null; RV.id = null; RV.ok = false; RV.tok = '';
+      if (c) { c.onClose(null); c.close(); }
+      if (tell && M.hostConn) M.hostConn.send({ t: 'RX' });
+    }
+    ensurePeer().then(function (p) { return p.connect(id, 7000, { peer: 1 }); }).then(function (c) {
+      if (RV.tok !== tok) { c.close(); return; }
+      return waitDirect(c, 9000).then(function (ok) {
+        if (RV.tok !== tok) { c.close(); return; }
+        if (!ok) { c.close(); fail(true); return; }
+        RV.c = c;
+        c.onData(function (d) {
+          if (RV.tok !== tok) return;
+          if (d.t === 'W') { RV.at = now(); RV.ok = true; clientMsg(d); }
+          else if (d.t === 'RO') { RV.at = now(); }
+          else if (d.t === 'RN') fail(true);
+        });
+        c.onClose(function () { if (RV.c === c) fail(true); });
+        c.send({ t: 'RJ', pid: M.pid, key: M.key });
+      });
+    }).catch(function () { fail(true); });
+  }
+  function relayDrop(tell) {
+    var c = RV.c; RV.c = null; RV.id = null; RV.ok = false; RV.tok = '';
+    if (c) { c.onClose(null); c.close(); }
+    if (tell && M.hostConn) M.hostConn.send({ t: 'RX' });
+  }
+  // 도우미 소식이 4초 넘게 안 오면 호스트에게 바로 받기로 돌아가요
+  function relayWatch() {
+    if (RV.c && now() - RV.at > (RV.ok ? 4000 : 14000)) relayDrop(true);
+  }
+  function relayStop() { relayDrop(false); relayRole({ on: 0 }); }
+  function relayText() {
+    if (RC.on && RC.cl.size) return ' · ' + RC.cl.size + '명에게 전하는 중';
+    if (RV.c && RV.ok) return ' · 도우미를 거쳐 받는 중';
+    return '';
+  }
   // ---------- 사람끼리 동맹 신청, 합병 신청 (호스트가 처리) ----------
   var RQ = { list: new Map(), seq: 0, seen: new Set(), queue: [], open: null };
   function tellC(cid, text) { if (!cid) return; var q = W.toasts[cid] || (W.toasts[cid] = []); q.push(String(text)); if (q.length > 4) q.shift(); }
@@ -8875,6 +9300,21 @@ if (document.readyState === 'loading') {
     var mx = $('hb-max');
     for (var i = 1; i <= MAX_PLAYERS; i++) { var op = document.createElement('option'); op.value = String(i); op.textContent = i + '명'; mx.appendChild(op); }
     mx.addEventListener('change', function () { hostSet('max', parseInt(mx.value, 10) || MAX_PLAYERS); });
+    // 부담 나누기
+    ['hb-sh-h', 'hb-sh-ap', 'hb-sh-bp'].forEach(function (id) {
+      var el = $(id);
+      for (var v = 0; v <= 100; v += 10) { var o = document.createElement('option'); o.value = String(v); o.textContent = v + '%'; el.appendChild(o); }
+    });
+    var shRead = function () {
+      return { auto: 0, h: +$('hb-sh-h').value, a: $('hb-sh-a').value, ap: +$('hb-sh-ap').value, b: $('hb-sh-b').value, bp: +$('hb-sh-bp').value };
+    };
+    $('hb-sh-mode').querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.dataset.v === '1') hostSet('share', { auto: 1 });
+        else { var cur = M.room && M.room.share; hostSet('share', cur && cur.auto === 0 ? cur : { auto: 0, h: 40, a: '', ap: 30, b: '', bp: 30 }); }
+      });
+    });
+    ['hb-sh-h', 'hb-sh-a', 'hb-sh-ap', 'hb-sh-b', 'hb-sh-bp'].forEach(function (id) { $(id).addEventListener('change', function () { hostSet('share', shRead()); }); });
     var rn = $('hb-room-name');
     var saveName = function () { var v = rn.value.replace(/\s+/g, ' ').trim().slice(0, 20); if (v && M.room && v !== M.room.name) hostSet('name', v); };
     rn.addEventListener('change', saveName);
