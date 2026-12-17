@@ -1307,6 +1307,12 @@
         #tower-panel .upgrade-btn.tp-blue { background: #0a84ff; color: #fff; }
         #tower-panel .upgrade-btn.hidden { display: none; }
         #tower-panel .upgrade-btn:disabled { opacity: .45; }
+        /* 사이드바 스킬: 이름이 잘리지 않게 */
+        #sb-skills .skill-btn { grid-template-columns: 20px 1fr; column-gap: 6px; padding: 8px 8px; }
+        #sb-skills .skill-ic .ic { width: 18px; height: 18px; }
+        #sb-skills .skill-title { font-size: 13px; letter-spacing: -0.2px; text-overflow: clip; }
+        #sb-skills .key-chip { top: auto; bottom: 6px; right: 6px; }
+        #toast-banner { max-width: min(560px, calc(100% - 24px)); box-sizing: border-box; white-space: normal; text-align: center; }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
