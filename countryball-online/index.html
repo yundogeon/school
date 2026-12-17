@@ -1506,7 +1506,7 @@
         .cb-tablet.cb-port #sb-tab svg { transform: rotate(90deg); }
         /* 지도 위 빠른 단추 */
         .cb-tablet .tb-quick {
-            display: flex; gap: 8px; position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
+            display: flex; gap: 8px; position: absolute; right: 14px; left: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 30;
             padding: 6px; border-radius: 999px; background: rgba(28,28,30,0.82); border: 1px solid rgba(84,84,88,0.55);
             -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
         }
@@ -1515,6 +1515,8 @@
         .cb-tablet .tb-quick button:first-child { background: #0a84ff; }
         .cb-tablet .tb-quick button:active { opacity: 0.7; }
         .cb-tablet body:not(.sb-open) .tb-quick { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+        .cb-tablet.cb-port body:not(.sb-open) .tb-quick { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+        .cb-tablet.cb-port .sb-x svg { transform: rotate(90deg); }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
