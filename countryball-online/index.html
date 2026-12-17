@@ -5239,9 +5239,21 @@ if (document.readyState === 'loading') {
     go.disabled = troops < 1;
     go.textContent = armed ? '갈 곳 한 곳을 누르세요 (다시 누르면 취소)' : (troops < 1 ? '특수부대가 없어요' : '출병: 헬리콥터로 갈 곳 고르기');
 
+    // 수도 옮기기 (예전 부두 자리)
     var dt = $('tower-dock-text'), db = $('btn-build-dock');
-    if (dt) { dt.textContent = ''; dt.classList.add('hidden'); dt.style.display = 'none'; }
-    if (db) { db.classList.add('hidden'); db.style.display = 'none'; }
+    if (dt && dt.parentNode && dt.parentNode.firstChild && dt.parentNode.firstChild.nodeType === 3) dt.parentNode.firstChild.nodeValue = '수도: ';
+    var cw = capWait(this);
+    if (dt) {
+      dt.style.display = ''; dt.classList.remove('hidden');
+      dt.textContent = t.isCapital ? '여기가 지금 수도예요. 다른 내 땅을 누르면 수도를 그곳으로 옮길 수 있어요.'
+        : t.isSpecOpsBase ? '특수부대 막사로는 수도를 옮길 수 없어요.'
+        : '이 땅으로 수도를 옮길 수 있어요. ' + CAPCOST + 'G, 1분에 한 번이에요.' + (cw > 0 ? ' (' + cw + '초 뒤 가능)' : '');
+    }
+    if (db) {
+      db.style.display = ''; db.classList.toggle('hidden', !!(t.isCapital || t.isSpecOpsBase));
+      db.textContent = '여기로 수도 옮기기 · ' + CAPCOST + 'G';
+      db.disabled = this.gold < CAPCOST || cw > 0;
+    }
 
     var upg = $('btn-upgrade-tower');
     if (t.towerLevel >= 5) { upg.textContent = '최대 레벨 도달 (Lv.5)'; upg.disabled = true; }
@@ -5251,6 +5263,77 @@ if (document.readyState === 'loading') {
   function gatherTip(t) {
     return t.maxTroops < NEED ? ' 혼자서는 ' + t.maxTroops + '까지만 늘어요. 다른 내 땅을 고르고 출병에서 이 땅을 누르면 병력을 모을 수 있어요.' : '';
   }
+  // ---------- 수도 옮기기 ----------
+  var CAPCOST = 60, CAPCD = 60000;
+  function capWait(g) {
+    var m = g.__capAt || {}, t = m[me(g)];
+    return t ? Math.max(0, Math.ceil((t + CAPCD - performance.now()) / 1000)) : 0;
+  }
+  P.capWait = function () { return capWait(this); };
+  P.moveCapitalHere = function () {
+    var t = this.territories[this.inspectedTerritoryId], o = me(this);
+    if (!t || t.owner !== o) return;
+    if (t.isCapital) { this.showToast('여기가 이미 수도예요.'); return; }
+    if (t.isSpecOpsBase) { this.showToast('특수부대 막사로는 수도를 옮길 수 없어요.'); return; }
+    var w = capWait(this);
+    if (w > 0) { this.showToast('수도는 ' + w + '초 뒤에 다시 옮길 수 있어요.'); return; }
+    if (this.gold < CAPCOST) { this.showToast('수도를 옮길 자금이 부족해요. (' + CAPCOST + 'G 필요)'); return; }
+    this.gold -= CAPCOST;
+    var old = this.territories.filter(function (x) { return x.owner === o && x.isCapital; });
+    old.forEach(function (x) { x.isCapital = false; x.popScale = 1.15; });
+    t.isCapital = true;
+    t.maxTroops = Math.max(t.maxTroops || 0, 380);
+    t.popScale = 1.35;
+    (this.__capAt || (this.__capAt = {}))[o] = performance.now();
+    this.minimapDirty = true;
+    try { sfx.capture(); } catch (e) {}
+    this.spawnParticles(t.x, t.y, '#fde047', 18);
+    this.addFloatingText(t.x, t.y - 30, '새 수도', '#fde047');
+    this.showToast('수도를 옮겼어요. 이 땅을 빼앗기면 나라 전체를 잃으니 잘 지키세요.');
+    this.refreshTowerPanel();
+    this.updateHUD();
+  };
+
+  // ---------- 지도 위 플레이어 이름 (각 나라 수도 위) ----------
+  function playerNames(g) {
+    var out = {}, M = window.__cbwwMP;
+    var mp = g.mpRole === 'host' || g.mpRole === 'client';
+    var PL = M && ((M.players && M.players.size) ? M.players : (M.H && M.H.players));
+    if (mp && PL && PL.forEach) {
+      PL.forEach(function (p) { if (p && p.c && (p.n || p.name)) { var nm = String(p.n || p.name).slice(0, 14); out[p.c] = out[p.c] ? out[p.c] + ' · ' + nm : nm; } });
+    } else if (!mp) {
+      var n = ''; try { n = localStorage.getItem('cbww_name') || ''; } catch (e) {}
+      if (n) out[me(g)] = n.slice(0, 14);
+    }
+    return out;
+  }
+  P.drawPlayerNames = function (ctx) {
+    var N = playerNames(this), keys = Object.keys(N);
+    if (!keys.length) return;
+    var z = this.cam.zoom || 1, inv = 1 / z;
+    var vw = ((this.width || 1600) * 0.5 + 200) * inv, vh = ((this.height || 1000) * 0.5 + 200) * inv;
+    var T = this.territories;
+    for (var i = 0; i < T.length; i++) {
+      var t = T[i];
+      if (!t.isCapital || !N[t.owner]) continue;
+      if (Math.abs(t.x - this.cam.x) > vw || Math.abs(t.y - this.cam.y) > vh) continue;
+      var name = N[t.owner], fs = Math.max(11, 13 * inv);
+      ctx.save();
+      ctx.font = '800 ' + Math.round(fs) + 'px -apple-system, "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      var tw = ctx.measureText(name).width, pw = tw + 14 * inv, ph = fs + 8 * inv;
+      var y = t.y - 23 * inv - 44 * inv;
+      ctx.fillStyle = t.owner === me(this) ? 'rgba(10,132,255,0.92)' : 'rgba(28,28,30,0.86)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5 * inv;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(t.x - pw / 2, y - ph / 2, pw, ph, ph / 2); else ctx.rect(t.x - pw / 2, y - ph / 2, pw, ph);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(name, t.x, y + 0.5 * inv);
+      ctx.restore();
+    }
+  };
+
   // ---------- 특수부대 막사 ----------
   P.convertToSpecOpsBase = function () {
     var t = this.territories[this.inspectedTerritoryId];
@@ -5520,7 +5603,7 @@ if (document.readyState === 'loading') {
     ctx.restore();
   };
   // 부두 표시(땅 위)
-  P.drawDockMarks = function (ctx) {
+  P.drawDockMarks = function (ctx) { try { this.drawPlayerNames(ctx); } catch (e) {} return;
     return;
     var R = routes(this), T = this.territories, z = this.cam.zoom, seen = {};
     for (var i = 0; i < R.length; i++) for (var k = 0; k < 2; k++) {
@@ -5559,10 +5642,7 @@ if (document.readyState === 'loading') {
   function wire() {
     var g = window.game;
     if (!g || !$('btn-build-dock')) return setTimeout(wire, 80);
-    $('btn-build-dock').addEventListener('click', function () {
-      var t = g.territories[g.inspectedTerritoryId];
-      g.startDockFrom(t);
-    });
+    $('btn-build-dock').addEventListener('click', function () { g.moveCapitalHere(); });
   }
   wire();
 })();
@@ -5787,7 +5867,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.17-8';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.17-9';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -7276,6 +7356,23 @@ if (document.readyState === 'loading') {
         if (t.troops < 1000) { g.showToast('병력이 1,000 이상 있는 땅만 특수부대 막사로 바꿀 수 있어요.'); return; }
         send1({ a: 'base', x: t.id });
       },
+      moveCapitalHere: function (g) {
+        var t = g.territories[g.inspectedTerritoryId];
+        if (!t || t.owner !== g.playerCountryId) return;
+        if (t.isCapital) { g.showToast('여기가 이미 수도예요.'); return; }
+        if (t.isSpecOpsBase) { g.showToast('특수부대 막사로는 수도를 옮길 수 없어요.'); return; }
+        var w = g.capWait ? g.capWait() : 0;
+        if (w > 0) { g.showToast('수도는 ' + w + '초 뒤에 다시 옮길 수 있어요.'); return; }
+        if (g.gold < 60) { g.showToast('수도를 옮길 자금이 부족해요. (60G 필요)'); return; }
+        var cq = send1({ a: 'cap', x: t.id }); if (!cq) return;
+        predGold(cq, 60);
+        (g.__capAt || (g.__capAt = {}))[g.playerCountryId] = performance.now();
+        g.territories.forEach(function (x) { if (x.owner === g.playerCountryId && x.isCapital) x.isCapital = false; });
+        t.isCapital = true; t.popScale = 1.35;
+        g.showToast('수도를 옮겼어요. 이 땅을 빼앗기면 나라 전체를 잃으니 잘 지키세요.');
+        try { sfx.capture(); } catch (e) {}
+        try { g.refreshTowerPanel(); } catch (e) {}
+      },
       executeSpecOpsStrike: function (g, a) {
         var t = a[0], s = g.specOpsSourceId;
         g.specOpsMode = false; g.specOpsSourceId = null;
@@ -7670,6 +7767,7 @@ if (document.readyState === 'loading') {
         case 'up': t = T[m.x]; if (t && t.owner === cid) { g.inspectedTerritoryId = t.id; g.upgradeInspectedTower(); } return;
         case 'upall': g.upgradeAllOwnedBases(); return;
         case 'base': t = T[m.x]; if (t && t.owner === cid) { g.inspectedTerritoryId = t.id; g.convertToSpecOpsBase(); } return;
+        case 'cap': t = T[m.x]; if (t && t.owner === cid) { g.inspectedTerritoryId = t.id; g.moveCapitalHere(); } return;
         case 'so': s = T[m.s]; t = T[m.x]; if (s && t && s.owner === cid) { g.specOpsSourceId = s.id; g.specOpsMode = true; g.executeSpecOpsStrike(t); } return;
         case 'al':
           if (typeof m.o !== 'string' || m.o === cid || !COUNTRIES.some(function (c) { return c.id === m.o; })) return;
@@ -8262,6 +8360,8 @@ if (document.readyState === 'loading') {
     ['특수부대 막사', '병력 1,000인 내 땅을 눌러 막사로 바꿔요. 병사 5명이 특수부대 1명이 돼요. 막사를 누르고 출병, 갈 곳 한 곳을 누르면 헬리콥터로 날아가요. 거리 제한이 없고, 적 수도는 3칸 안에서만 칠 수 있어요. 다른 나라에 빼앗겨도 막사로 남고, 일반 병사는 5명이 특수부대 1명을 깎아요'],
     ['병사 바꾸기', '일반 병사를 막사로 보내면 5명이 1명, 특수부대를 일반 땅으로 보내면 1명이 5명이 돼요. 특수부대가 그 땅 병력보다 많으면 그 땅이 막사가 돼요'],
     ['출병 거리', '일반 병사는 5칸 안의 땅이면 어디든 가요. 바다 건너도 돼요. 적 수도는 3칸 안에서만 칠 수 있어요'],
+    ['수도 옮기기', '내 땅을 눌러 영토 창에서 "여기로 수도 옮기기"를 누르세요. 60G, 1분에 한 번이에요'],
+    ['이름', '지도에서 각 나라 수도 위에 그 나라를 하는 사람 이름이 떠요'],
     ['수도 자동 방어', '사이드바 스킬 아래 스위치']
   ];
   function chip(t) { return '<span class="key-chip">' + esc(t) + '</span>'; }
