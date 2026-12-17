@@ -1004,6 +1004,7 @@
         .sb-li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 13px; font-weight: 600; border-top: 1px solid rgba(255,255,255,0.07); }
         .sb-li:first-child { border-top: 0; }
         .sb-li b { font-weight: 700; font-variant-numeric: tabular-nums; }
+        #st-net.ok { color: #30d158; } #st-net.warn { color: #ff9f0a; }
         .sb-help { align-items: flex-start; padding: 6px 0; }
         .sb-help em { font-style: normal; color: rgba(255,255,255,0.6); text-align: right; font-size: 12px; }
         .sb-keys { display: flex; gap: 3px; }
@@ -5384,7 +5385,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.17-4';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.17-5';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -6231,7 +6232,11 @@ if (document.readyState === 'loading') {
   var FS_COL = window.__CBWW_FS_COL || 'cbo_net';
   var FS_ALIVE = 75000;   // 호스트 신호가 75초 넘게 없으면 닫힌 방
   var FS_BEAT = 20000;
-  var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
+  var ICE = { iceCandidatePoolSize: 2, iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }
+  ] };
   var NETSTAT = { fs: '', last: '' };
   function netStat(k, v) { NETSTAT[k] = v; NETSTAT.last = v; var el = $('mp-net-status'); if (el) { el.textContent = v; var d = el.previousElementSibling; if (d) d.style.background = /정상|바로/.test(v) ? '#30d158' : '#ff9f0a'; } }
   window.__cbwwNetStat = NETSTAT;
@@ -6273,7 +6278,7 @@ if (document.readyState === 'loading') {
           function gather(pc) {
             return new Promise(function (r) {
               if (pc.iceGatheringState === 'complete') { r(); return; }
-              var t = setTimeout(r, 2500);
+              var t = setTimeout(r, 4000);
               pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
             });
           }
@@ -6314,6 +6319,8 @@ if (document.readyState === 'loading') {
             C._in = function (o) {
               C.lastAt = now();
               if (!o || typeof o !== 'object') return;
+              if (o.t === '_ro') { reAnswer(o.sdp); return; }
+              if (o.t === '_ra') { if (pc && o.sdp && pc.signalingState === 'have-local-offer') pc.setRemoteDescription(o.sdp).catch(function () {}); return; }
               if (o.t === 'S' && typeof o.q === 'number') { if (o.q <= rSeq) return; rSeq = o.q; }
               if (onD) onD(o); else q.push(o);
             };
@@ -6323,7 +6330,31 @@ if (document.readyState === 'loading') {
               ch.onmessage = function (ev) { var o = null; try { o = JSON.parse(ev.data); } catch (e) {} if (o) C._in(o); };
               ch.onopen = function () { netStat('rtc', '기기끼리 바로 연결됐어요'); };
             };
-            C._pc = function (p) { pc = p; };
+            C._pc = function (p) { if (pc && pc !== p) { try { pc.close(); } catch (e) {} } pc = p; };
+            // 처음에 바로 연결이 안 됐으면 몇 번 더 시도해요 (신호만 서버로 주고받아요)
+            async function reAnswer(sdp) {
+              var p2 = newPc(); if (!p2 || !sdp || closed) return;
+              try {
+                C._pc(p2);
+                p2.ondatachannel = function (ev) { C._dc(ev.channel); };
+                await p2.setRemoteDescription(sdp);
+                await p2.setLocalDescription(await p2.createAnswer());
+                await gather(p2);
+                post(dst, 'm', key, { t: '_ra', sdp: { type: p2.localDescription.type, sdp: p2.localDescription.sdp } });
+              } catch (e) {}
+            }
+            C._retry = async function () {
+              if (closed || C.direct) return;
+              var p2 = newPc(); if (!p2) return;
+              try {
+                C._pc(p2);
+                C._dc(p2.createDataChannel('d', { ordered: true }));
+                await p2.setLocalDescription(await p2.createOffer());
+                await gather(p2);
+                if (closed || C.direct) return;
+                post(dst, 'm', key, { t: '_ro', sdp: { type: p2.localDescription.type, sdp: p2.localDescription.sdp } });
+              } catch (e) {}
+            };
             conns[key] = C;
             return C;
           }
@@ -6415,6 +6446,7 @@ if (document.readyState === 'loading') {
                   C._acc = function (d) {
                     if (settled) return; settled = true; clearTimeout(tAll);
                     if (pc && d && d.sdp) { pc.setRemoteDescription(d.sdp).catch(function () {}); }
+                    [9000, 25000, 60000].forEach(function (ms) { setTimeout(function () { if (!C.closed && !C.direct) C._retry(); }, ms); });
                     ok(C);
                   };
                   post(target, 'o', C.key, { sdp: offer });
@@ -6516,6 +6548,7 @@ if (document.readyState === 'loading') {
         if (gg && r.status === 'playing' && !gg.out && p.on !== false && t - gg.at > 60000) sub += ' · <span class="warn">응답 없음</span>';
       }
       if (p.on === false) sub += ' · <span class="warn">연결 끊김</span>';
+      else if (M.isHost && pid !== M.pid && H()) { var pcn = H().pc.get(pid); if (pcn && pcn.direct === false) sub += ' · <span class="warn">서버 경유</span>'; else if (pcn && pcn.direct === true) sub += ' · 바로 연결'; }
       var kick = (M.isHost && pid !== M.pid) ? '<button type="button" class="pl-kick" data-kick="' + esc(pid) + '">내보내기</button>' : '';
       return '<div class="pl-row' + (pid === M.pid ? ' mine' : '') + '"><span class="pl-no">' + (i + 1) + '</span><span class="pl-bar" style="background:' + esc(p.c ? cColor(p.c) : '#475569') + '"></span><canvas width="28" height="28" data-cid="' + esc(p.c || '') + '"></canvas><div class="pl-main"><b>' + esc(names[pid]) + '</b>' + tags.join('') + '<span class="pl-sub">' + sub + '</span></div>' + (val ? '<span class="pl-val">' + val + '</span>' : '') + kick + '</div>';
     }).join('');
@@ -6697,7 +6730,7 @@ if (document.readyState === 'loading') {
   // 호스트 기기가 세상(땅, 병력, AI, 전투)을 하나만 돌리고, 참가자 기기는 그 세상을 받아서 그려요.
   // 참가자가 한 조작(병력 보내기, 스킬, 강화, 막사, 부두, 동맹)은 호스트에게 보내서 호스트가 처리해요.
   var W = { active: false, role: '', round: -1, timer: null, base: new Map(), fx: [], fxSeq: 0, st: {}, uid: 0, lastStep: 0, tickN: 0,
-    toasts: {}, endAt: 0, statAt: 0, cq: [], cqT: null, wait: false, inbox: [], kf: false, ready: false, lastFull: 0, alKey: '', dkKey: '' };
+    toasts: {}, endAt: 0, statAt: 0, cq: [], cqT: null, cseq: 0, ak: 0, ack: {}, kick: {}, sentAt: {}, rtt: 0, gq: [], tp: [], gp: [], lp: [], netSeen: '', wait: false, inbox: [], kf: false, ready: false, lastFull: 0, alKey: '', dkKey: '' };
   var CTX = null;
   var GP = (typeof CountryBallsGame !== 'undefined') ? CountryBallsGame.prototype : null;
   var ORIG = {};
@@ -6814,15 +6847,15 @@ if (document.readyState === 'loading') {
 
     // 참가자 조작: 참가자 기기에서는 호스트에게 보내고, 호스트 기기에서는 그 사람 나라로 처리
     var ACTS = {
-      useMobilize: function (g) { if (g.gold < 30) return; send1({ a: 'mob' }); try { sfx.capture(); } catch (e) {} },
-      useShield: function (g) { if (g.gold < 35) return; send1({ a: 'sh' }); try { sfx.capture(); } catch (e) {} },
+      useMobilize: function (g) { if (g.gold < 30) return; predGold(send1({ a: 'mob' }), 30); try { sfx.capture(); } catch (e) {} },
+      useShield: function (g) { if (g.gold < 35) return; predGold(send1({ a: 'sh' }), 35); try { sfx.capture(); } catch (e) {} },
       executeAirstrike: function (g, a) {
         var t = a[0]; g.airstrikeMode = false; var b = $('skill-airstrike'); if (b) b.classList.remove('armed');
-        if (!t || g.gold < 45) return; send1({ a: 'air', x: t.id }); try { sfx.airstrike(); } catch (e) {}
+        if (!t || g.gold < 45) return; predGold(send1({ a: 'air', x: t.id }), 45); try { sfx.airstrike(); } catch (e) {}
       },
       executeNukeStrike: function (g, a) {
         var t = a[0]; g.nukeMode = false; var b = $('skill-nuke'); if (b) b.classList.remove('armed');
-        if (!t || g.gold < 120) return; send1({ a: 'nuke', x: t.id }); try { sfx.airstrike(); } catch (e) {}
+        if (!t || g.gold < 120) return; predGold(send1({ a: 'nuke', x: t.id }), 120); try { sfx.airstrike(); } catch (e) {}
       },
       upgradeInspectedTower: function (g) {
         var t = g.territories[g.inspectedTerritoryId];
@@ -6830,7 +6863,9 @@ if (document.readyState === 'loading') {
         if (t.towerLevel >= 5) { g.showToast('이미 최대 레벨(Lv.5)이에요.'); return; }
         var cost = 25 + t.towerLevel * 15;
         if (g.gold < cost) { g.showToast('강화 자금이 부족해요. (' + cost + 'G 필요)'); return; }
-        send1({ a: 'up', x: t.id }); try { sfx.capture(); } catch (e) {}
+        var uq = send1({ a: 'up', x: t.id }); predGold(uq, cost);
+        if (uq) { t.towerLevel = (t.towerLevel || 1) + 1; W.lp.push({ q: uq, tid: t.id, lv: t.towerLevel }); t.popScale = 1.2; try { g.refreshTowerPanel(); } catch (e) {} }
+        try { sfx.capture(); } catch (e) {}
       },
       upgradeAllOwnedBases: function (g) { send1({ a: 'upall' }); },
       convertToSpecOpsBase: function (g) {
@@ -6849,8 +6884,9 @@ if (document.readyState === 'loading') {
       toggleAllianceWith: function (g, a) {
         var o = a[0];
         if (g.mpHumansC && g.mpHumansC.has(o)) { g.showToast('다른 사람이 고른 나라와는 동맹을 맺을 수 없어요.'); return; }
-        if (!g.alliances.has(g.allianceKey(g.playerCountryId, o)) && g.gold < 40) { g.showToast('동맹 체결 자금이 부족해요. (40G 필요)'); return; }
-        send1({ a: 'al', o: o });
+        var had = g.alliances.has(g.allianceKey(g.playerCountryId, o));
+        if (!had && g.gold < 40) { g.showToast('동맹 체결 자금이 부족해요. (40G 필요)'); return; }
+        var aq = send1({ a: 'al', o: o }); if (!had) predGold(aq, 40);
       }
     };
     Object.keys(ACTS).forEach(function (n) {
@@ -6869,7 +6905,8 @@ if (document.readyState === 'loading') {
         var k = Math.min(Math.floor(src.troops), n | 0);
         if (k <= 0) return;
         src.popScale = 0.85;
-        send1({ a: 'd', s: src.id, d: tgt.id, n: k });
+        var dq = send1({ a: 'd', s: src.id, d: tgt.id, n: k });
+        if (dq) predDispatch(this, dq, src, tgt, k);
         return;
       }
       return ORIG.queueTroopDispatch.apply(this, arguments);
@@ -6883,6 +6920,13 @@ if (document.readyState === 'loading') {
         return r;
       }
       return ORIG.pickDockTarget.apply(this, arguments);
+    };
+    ORIG.spawnMarchingUnit = GP.spawnMarchingUnit;
+    if (ORIG.spawnMarchingUnit) GP.spawnMarchingUnit = function (q) {
+      var n0 = this.marchingUnits.length;
+      var r = ORIG.spawnMarchingUnit.apply(this, arguments);
+      if (q && q.__cq && this.marchingUnits.length > n0) { var nu = this.marchingUnits[this.marchingUnits.length - 1]; nu.__cq = q.__cq; nu.__cp = q.__cp; }
+      return r;
     };
     ORIG.resolveUnitArrival = GP.resolveUnitArrival;
     GP.resolveUnitArrival = function (u) {
@@ -6980,7 +7024,7 @@ if (document.readyState === 'loading') {
     };
     try { g.startMatch(); } catch (e) { try { console.error(e); } catch (x) {} }
     clearInterval(W.timer);
-    W.timer = setInterval(worldTick, 250);
+    W.timer = setInterval(worldTick, 100);
     // 호스트 보드는 그대로 보여요
     setTimeout(function () { if (M.isHost && M.roomId) showRoomScreen(); }, 600);
   }
@@ -7075,6 +7119,17 @@ if (document.readyState === 'loading') {
     W.chkAt = t;
     hostStats(g, false);
   }
+  var DIRECT_GAP = 200;
+  function fbGap(h) {
+    var n = 0; h.pc.forEach(function (c, pid) { var p = h.players.get(pid); if (c && p && p.c && c.direct === false) n++; });
+    // 서버를 거치는 사람이 많을수록 간격을 늘려 무료 사용량 안에 머물러요 (1명 0.7초, 2명 0.8초, 5명 2초)
+    return Math.max(700, n * 400);
+  }
+  function kickSend(pid) {
+    W.kick[pid] = true;
+    if (W.kickT) return;
+    W.kickT = setTimeout(function () { W.kickT = null; worldTick(); }, 45);
+  }
   function worldTick() {
     var g = game(), h = H();
     if (!g || !h || !W.active || W.role !== 'host') return;
@@ -7095,16 +7150,22 @@ if (document.readyState === 'loading') {
     var dk = [];
     for (i = 0; i < T.length; i++) { var d2 = T[i].dockTo; if (d2 && d2.length) for (var j = 0; j < d2.length; j++) if (d2[j] > i) dk.push(i, d2[j]); }
     var dkKey = dk.join(',');
-    var t = now();
+    var t = now(), FG = fbGap(h);
     h.pc.forEach(function (c, pid) {
       var p = h.players.get(pid); if (!c || !p || !p.c) return;
       var B = W.base.get(pid);
       if (B && B.c !== c) B = null;
       var direct = c.direct !== false;
-      if (B && !direct && t - B.at < 3000) return;
+      if (B) {
+        var gap = direct ? DIRECT_GAP : FG;
+        if (W.kick[pid]) gap = direct ? 40 : 350;
+        if (t - B.at < gap) return;
+      }
+      W.kick[pid] = false;
       var kf = !B;
       if (!B) { B = { c: c, t: new Float64Array(T.length * 6).fill(-9), u: new Map(), fx: W.fxSeq, al: null, dk: null, at: 0, n: 0 }; W.base.set(pid, B); }
       var msg = { t: 'W', r: W.round, ps: g.isPausedByHost ? 1 : 0, sp: g.gameSpeed };
+      if (W.ack[pid]) msg.ak = W.ack[pid];
       if (kf) { msg.k = 1; msg.h = W.hash; msg.n = T.length; }
       var tr = [];
       for (var a = 0; a < T.length; a++) {
@@ -7123,7 +7184,7 @@ if (document.readyState === 'loading') {
           var u = U[b], pw = Math.round(u.power * 10);
           seen.add(u.__id);
           var prev = B.u.get(u.__id);
-          if (prev === undefined) { if (!direct && nu.length >= 2400) continue; nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed), pw); B.u.set(u.__id, pw); }
+          if (prev === undefined) { if (!direct && nu.length >= 2700) continue; nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed), pw, u.__cp === pid ? (u.__cq | 0) : 0); B.u.set(u.__id, pw); }
           else if (prev !== pw) { up.push(u.__id, pw); B.u.set(u.__id, pw); }
         }
         var rm = [];
@@ -7167,6 +7228,7 @@ if (document.readyState === 'loading') {
     var g = game(), h = H();
     if (!g || !h || W.role !== 'host' || !W.active) return;
     if (m.a === 'b') { (m.l || []).slice(0, 40).forEach(function (x) { if (x && typeof x === 'object') worldCmd(pid, cid, x); }); return; }
+    if (typeof m.q === 'number' && m.q > (W.ack[pid] || 0)) { W.ack[pid] = m.q; kickSend(pid); }
     if (m.a === 'kf') { W.base.delete(pid); return; }
     if (m.a === 'land') {
       var c = h.pc.get(pid); if (!c) return;
@@ -7186,7 +7248,11 @@ if (document.readyState === 'loading') {
           if (d.isCapital && d.owner !== 'neutral' && d.owner !== cid && g.getHopDistance && g.getHopDistance(s.id, d.id, 4) > 3) { g.showToast('적 수도는 3칸 이하 거리에 있는 영토에서만 공격할 수 있어요.'); return; }
           if (g.seaBlock && g.seaBlock(s, d)) return;
           var n = Math.min(Math.floor(s.troops), Math.max(1, m.n | 0));
-          if (n >= 1) ORIG.queueTroopDispatch.call(g, s, d, n);
+          if (n >= 1) {
+            var ql = g.dispatchQueues.length;
+            ORIG.queueTroopDispatch.call(g, s, d, n);
+            if (g.dispatchQueues.length > ql && typeof m.q === 'number') { var dq = g.dispatchQueues[g.dispatchQueues.length - 1]; dq.__cq = m.q; dq.__cp = pid; }
+          }
           return;
         case 'mob': g.useMobilize(); return;
         case 'sh': g.useShield(); return;
@@ -7210,17 +7276,64 @@ if (document.readyState === 'loading') {
 
   // ---------- 참가자 ----------
   function send1(cmd) {
-    if (!M.roomId || M.isHost) return;
+    if (!M.roomId || M.isHost) return 0;
+    cmd.q = ++W.cseq; W.sentAt[cmd.q] = now();
     W.cq.push(cmd);
     if (W.cq.length > 40) W.cq.shift();
-    if (W.cqT) return;
+    if (W.cqT) return cmd.q;
     W.cqT = setTimeout(function () {
       W.cqT = null;
       var l = W.cq; W.cq = [];
       if (!l.length) return;
       if (M.hostConn && M.connected) M.hostConn.send(l.length === 1 ? Object.assign({ t: 'Q' }, l[0]) : { t: 'Q', a: 'b', l: l });
       else toast('호스트와 연결이 끊겨서 보내지 못했어요. 다시 연결되면 해 주세요.');
-    }, 60);
+    }, 15);
+    return cmd.q;
+  }
+  // ---------- 내 조작은 누르는 순간 내 화면에 먼저 보여요 (호스트 확인이 오면 맞춰요) ----------
+  function predGold(q, cost) { var g = game(); if (!g || !q || !cost) return; g.gold = Math.max(0, g.gold - cost); W.gp.push({ q: q, d: cost }); try { g.updateHUD(); } catch (e) {} }
+  function predDispatch(g, q, src, tgt, k) {
+    src.troops -= k; W.tp.push({ q: q, tid: src.id, d: -k });
+    var fac = COUNTRIES.find(function (c) { return c.id === g.playerCountryId; }) || {};
+    var cnt = Math.min(k, 6), up = Math.max(1, k / 6), lvl = 1 + ((src.towerLevel || 1) - 1) * 0.08;
+    W.gq.push({ q: q, left: cnt, timer: 0, sx: src.x, sy: src.y, ex: tgt.x, ey: tgt.y, tid: tgt.id, pw: up * lvl * 1.32, last: (k - up * (cnt - 1)) * lvl * 1.32, sp: 162 * (fac.speedBonus || 1) * 1.15, fac: g.playerCountryId, at: now() });
+  }
+  function spawnGhosts(g, dt) {
+    for (var i = W.gq.length - 1; i >= 0; i--) {
+      var Q = W.gq[i];
+      Q.timer -= dt;
+      while (Q.left > 0 && Q.timer <= 0) {
+        var ang = Math.atan2(Q.ey - Q.sy, Q.ex - Q.sx), px = -Math.sin(ang), py = Math.cos(ang), lane = ((Q.left % 3) - 1) * 11;
+        var pw = Q.left === 1 ? Q.last : Q.pw;
+        g.marchingUnits.push({ __ghost: Q.q, __born: now(), factionId: Q.fac, targetId: Q.tid, troopCount: pw, power: pw, x: Q.sx + px * lane, y: Q.sy + py * lane,
+          targetX: Q.ex + px * lane * 0.4, targetY: Q.ey + py * lane * 0.4, speed: Q.sp, angle: ang, bobPhase: Math.random() * 6.28, fireCooldown: 1 });
+        Q.left--; Q.timer += 0.065;
+      }
+      if (Q.left <= 0) W.gq.splice(i, 1);
+    }
+  }
+  function adoptGhost(g, q, id, pw) {
+    var U = g.marchingUnits;
+    for (var i = 0; i < U.length; i++) { var u = U[i]; if (u.__ghost === q && !u.__id) { u.__id = id; u.power = pw; u.troopCount = pw; W.units.set(id, u); return true; } }
+    for (var j = 0; j < W.gq.length; j++) if (W.gq[j].q === q && W.gq[j].left > 0) { W.gq[j].left--; break; }
+    return false;
+  }
+  function onAck(g, ak, trSet) {
+    if (!ak || ak <= W.ak) return;
+    W.ak = ak;
+    var sent = W.sentAt[ak]; if (sent) { var r = now() - sent; W.rtt = W.rtt ? W.rtt * 0.7 + r * 0.3 : r; }
+    Object.keys(W.sentAt).forEach(function (k) { if (+k <= ak) delete W.sentAt[k]; });
+    var T = g.territories;
+    W.tp = W.tp.filter(function (p) {
+      if (p.q > ak) return true;
+      // 호스트가 받아 주지 않은 조작이면 내 화면을 되돌려요
+      if (!trSet.has(p.tid) && T[p.tid]) T[p.tid].troops -= p.d;
+      return false;
+    });
+    W.gp = W.gp.filter(function (p) { return p.q > ak; });
+    W.lp = W.lp.filter(function (p) { return p.q > ak; });
+    W.gq = W.gq.filter(function (Q) { return Q.q > ak; });
+    W.ackAt = now();
   }
   function ldOn(msg) {
     var el = $('cb-loading'); if (!el) return;
@@ -7235,6 +7348,7 @@ if (document.readyState === 'loading') {
   function clientBegin(r) {
     var g = game(); if (!g) return;
     worldStop();
+    W.cseq = 0; W.ak = 0; W.sentAt = {}; W.rtt = 0; W.gq = []; W.tp = []; W.gp = []; W.lp = []; W.netSeen = ''; W.netT0 = 0;
     W.role = 'client'; W.round = r.round; W.wait = true; W.kf = false; W.inbox = []; W.ready = false; W.units = new Map(); W.waitAt = now(); W.landAsked = false;
     g.__mpWait = true; g.__mpFixed = false;
     g.__afterStart = function () {
@@ -7296,10 +7410,13 @@ if (document.readyState === 'loading') {
     var T = g.territories, me = g.playerCountryId, first = W.wait && m.k;
     if (m.hu) g.mpHumansC = new Set(m.hu);
     var tr = m.tr || [], owned = false, lost = false;
+    if (m.ak) { var trSet = new Set(); for (var z = 0; z + 6 < tr.length; z += 7) trSet.add(tr[z]); onAck(g, m.ak, trSet); }
     for (var i = 0; i + 6 < tr.length; i += 7) {
       var t = T[tr[i]]; if (!t) continue;
       var no = oId(tr[i + 1]), prevO = t.owner, prevT = t.troops;
       t.troops = tr[i + 2]; t.towerLevel = tr[i + 3]; t.maxTroops = tr[i + 4];
+      if (W.tp.length) for (var pi = 0; pi < W.tp.length; pi++) if (W.tp[pi].tid === t.id) t.troops += W.tp[pi].d;
+      if (W.lp.length) for (var li = 0; li < W.lp.length; li++) if (W.lp[li].tid === t.id && W.lp[li].lv > t.towerLevel) t.towerLevel = W.lp[li].lv;
       t.isCapital = !!(tr[i + 5] & 1); t.isSpecOpsBase = !!(tr[i + 5] & 2); t.specOpsTimer = tr[i + 6];
       if (no !== prevO) {
         t.owner = no;
@@ -7312,7 +7429,9 @@ if (document.readyState === 'loading') {
     if (lost && !first) g.screenShake = Math.max(g.screenShake || 0, 8);
     if (m.u0) { g.marchingUnits = []; W.units = new Map(); }
     var un = m.un || [];
-    for (var a = 0; a + 7 < un.length; a += 8) {
+    for (var a = 0; a + 8 < un.length; a += 9) {
+      if (W.units.has(un[a])) continue;
+      if (un[a + 8] && adoptGhost(g, un[a + 8], un[a], un[a + 7] / 10)) continue;
       var u = { __id: un[a], factionId: oId(un[a + 1]), targetId: -1, x: un[a + 2], y: un[a + 3], targetX: un[a + 4], targetY: un[a + 5], speed: un[a + 6], power: un[a + 7] / 10 };
       u.troopCount = u.power; u.angle = Math.atan2(u.targetY - u.y, u.targetX - u.x); u.bobPhase = Math.random() * 6.28; u.fireCooldown = 1;
       if (W.units.has(u.__id)) continue;
@@ -7346,7 +7465,8 @@ if (document.readyState === 'loading') {
       } catch (x) {}
     });
     if (m.me) {
-      g.gold = m.me[0]; g.shieldTimer = m.me[1] / 10;
+      var pg = 0; for (var gi = 0; gi < W.gp.length; gi++) pg += W.gp[gi].d;
+      g.gold = Math.max(0, m.me[0] - pg); g.shieldTimer = m.me[1] / 10;
       if (m.me[3] && !M.win) { M.win = true; try { g.triggerEndGame(true); } catch (e) {} }
       else if (m.me[2] && !M.out && !M.win) { M.out = true; try { g.triggerEndGame(false); } catch (e) {} }
     }
@@ -7373,7 +7493,14 @@ if (document.readyState === 'loading') {
       if (Math.abs(t.popScale - 1) > 0.005) t.popScale += (1 - t.popScale) * Math.min(1, dt * 12); else t.popScale = 1;
       if (t.isSpecOpsBase && t.specOpsTimer > 0) t.specOpsTimer = Math.max(0, t.specOpsTimer - dt);
     }
-    var U = g.marchingUnits;
+    if (W.gq.length) spawnGhosts(g, dt);
+    var U = g.marchingUnits, nowT = now();
+    for (i = U.length - 1; i >= 0; i--) {
+      var gu = U[i];
+      // 호스트가 확인했는데 맞는 병사가 오지 않은 미리보기 병사는 지워요
+      if (gu.__ghost && !gu.__id && ((gu.__ghost <= W.ak && nowT - (W.ackAt || 0) > 1500) || nowT - gu.__born > 15000)) U.splice(i, 1);
+    }
+    netShow(g);
     for (i = U.length - 1; i >= 0; i--) {
       var u = U[i], dx = u.targetX - u.x, dy = u.targetY - u.y, dist = Math.hypot(dx, dy);
       if (dist < 14) { U.splice(i, 1); if (W.units) W.units.delete(u.__id); continue; }
@@ -7390,6 +7517,21 @@ if (document.readyState === 'loading') {
     if (g.inspectedTerritoryId !== null) g.refreshTowerPanel();
     g.hudTimer -= dt;
     if (g.hudTimer <= 0) { g.updateHUD(); g.hudTimer = 0.25; }
+  }
+  function netShow(g) {
+    var c = M.hostConn; if (!c) return;
+    var d = c.direct !== false, ms = Math.round(W.rtt || 0);
+    var txt = (d ? '바로 연결' : '서버 경유') + (ms ? ' · 반응 ' + (ms < 1000 ? ms + 'ms' : (ms / 1000).toFixed(1) + '초') : '');
+    var el = $('st-net');
+    if (el && el.textContent !== txt) { el.textContent = txt; el.className = d ? 'ok' : 'warn'; }
+    var mode = d ? 'd' : 'f';
+    if (!W.netT0) W.netT0 = now();
+    if (mode === 'f' && !W.netSeen && now() - W.netT0 < 7000) return;
+    if (W.netSeen !== mode) {
+      if (W.netSeen && mode === 'd') toast('기기끼리 바로 연결됐어요. 이제 반응이 빨라져요.');
+      else if (mode === 'f' && !W.netSeen) toast('기기끼리 바로 연결이 안 돼서 서버를 거치고 있어요. 다시 바로 연결을 시도하는 중이에요.');
+      W.netSeen = mode;
+    }
   }
   window.__cbwwWorld = W;
   function wire() {
@@ -7580,6 +7722,7 @@ if (document.readyState === 'loading') {
             '<div class="sb-li"><span>전쟁 자금</span><b id="st-gold">0</b></div>' +
             '<div class="sb-li"><span id="st-rival-l">남은 경쟁국</span><b id="st-rivals">0</b></div>' +
             '<div class="sb-li"><span>동맹국</span><b id="st-allies">0</b></div>' +
+            '<div class="sb-li sb-net"><span>연결</span><b id="st-net">-</b></div>' +
           '</div>' +
         '</section>' +
         '<section class="sb-card sb-selcard" id="sb-sel-card" hidden><div id="sb-sel"></div></section>' +
