@@ -896,7 +896,7 @@
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3) !important;
             color: var(--gl-text) !important;
             -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-            font-weight: 900;
+            font-weight: 700;
         }
         .hud-pill { border-radius: 14px; padding: 7px 13px; }
         .btn-icon { border-radius: 14px; }
@@ -973,68 +973,94 @@
         /* 왼쪽 아래 버튼 줄 */
         .zoom-controls .btn-icon { width: 42px; height: 42px; }
 
-        /* 순위표 (왼쪽 위) */
-        #hud-lb { position: absolute; top: 66px; left: 14px; width: 248px; z-index: 11; padding: 10px 10px 8px; pointer-events: none; }
-        .lb-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px 6px; }
-        .lb-head b { font-size: 15px; font-weight: 900; letter-spacing: 0.2px; }
-        .lb-head span { font-size: 11px; font-weight: 800; color: var(--gl-sub); }
-        .lb-row { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 6px; border-radius: 9px; font-size: 13px; font-weight: 900; }
-        .lb-row + .lb-row { margin-top: 2px; }
-        .lb-row.me { background: rgba(255, 255, 255, 0.92); color: #111; }
-        .lb-no { width: 16px; text-align: right; font-weight: 900; color: var(--gl-sub); flex: none; }
+        /* ==== 오른쪽 사이드바 (전황) ==== */
+        :root { --sbw: 316px; }
+        body, button, input, select {
+            font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Segoe UI', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        body.sb-open #game-container { width: calc(100% - var(--sbw)); }
+        #cb-side {
+            position: fixed; top: 0; right: 0; bottom: 0; width: var(--sbw); z-index: 40;
+            display: flex; flex-direction: column; color: #fff;
+            background: rgba(22, 24, 30, 0.94); border-left: 1px solid rgba(255, 255, 255, 0.08);
+            -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3);
+            padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+        }
+        .sb-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 16px; flex: none; }
+        .sb-head b { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+        #sb-room { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.55); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .sb-x { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.10); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+        .sb-x:active { background: rgba(255,255,255,0.2); }
+        .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 16px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+        .sb-card { background: rgba(255, 255, 255, 0.06); border-radius: 14px; padding: 10px 12px; flex: none; }
+        .sb-title { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.6); margin: 0 0 6px; letter-spacing: 0.1px; }
+        .sb-sub { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.45); }
+        .sb-big { display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; }
+        .sb-big b { font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -1.2px; }
+        .sb-big > span { font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.5); }
+        .sb-big .sb-time { margin-left: auto; font-size: 24px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: -0.4px; }
+        .sb-list { display: flex; flex-direction: column; }
+        .sb-li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 13px; font-weight: 600; border-top: 1px solid rgba(255,255,255,0.07); }
+        .sb-li:first-child { border-top: 0; }
+        .sb-li b { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .sb-help { align-items: flex-start; padding: 6px 0; }
+        .sb-help em { font-style: normal; color: rgba(255,255,255,0.6); text-align: right; font-size: 12px; }
+        .sb-keys { display: flex; gap: 3px; }
+        #sb-map #minimap-wrap { position: static; padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+        #sb-map #minimap-canvas { width: 100%; height: auto; aspect-ratio: 220 / 142; border-radius: 10px; display: block; }
+        .lb-row { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 6px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+        .lb-row + .lb-row { margin-top: 1px; }
+        .lb-row.me { background: #fff; color: #111; }
+        .lb-no { width: 18px; text-align: right; font-weight: 700; color: rgba(255,255,255,0.5); flex: none; font-variant-numeric: tabular-nums; }
         .lb-row.me .lb-no { color: #111; }
         .lb-bar { width: 4px; height: 16px; border-radius: 2px; flex: none; }
         .lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .lb-val { font-size: 12px; color: var(--gl-sub); font-weight: 900; }
+        .lb-val { font-size: 12px; color: rgba(255,255,255,0.55); font-weight: 600; font-variant-numeric: tabular-nums; }
         .lb-row.me .lb-val { color: #444; }
-        .lb-dot { width: 20px; height: 20px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: #fff; }
+        .lb-dot { font-size: 10px; font-weight: 700; color: #d8b4fe; background: rgba(168,85,247,0.2); border-radius: 6px; padding: 2px 5px; flex: none; }
         .lb-row.out { opacity: 0.45; }
-
-        /* 상태 (오른쪽, 미니맵 아래) */
-        #hud-stat { position: absolute; top: 222px; right: 14px; width: 234px; z-index: 11; padding: 12px 14px; pointer-events: none; }
-        .st-big { display: flex; align-items: baseline; gap: 4px; }
-        .st-big b { font-size: 40px; font-weight: 900; line-height: 1; letter-spacing: -1px; }
-        .st-big span { font-size: 15px; font-weight: 900; color: var(--gl-sub); }
-        .st-time { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; margin: 6px 0 8px; letter-spacing: -0.5px; }
-        .st-rows { display: flex; flex-direction: column; gap: 4px; }
-        .st-row { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 900; }
-        .st-row .key-chip { min-width: 46px; }
-        .st-row b { margin-left: auto; font-variant-numeric: tabular-nums; }
-
-        /* 키 안내 (오른쪽 아래, 큰 화면만) */
-        #hud-keys { position: absolute; right: 14px; bottom: 14px; z-index: 11; padding: 10px 12px; width: 234px; pointer-events: none; display: none; }
-        .k-title { font-size: 12px; font-weight: 900; color: var(--gl-sub); margin-bottom: 6px; letter-spacing: 0.3px; }
-        .k-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 800; padding: 2px 0; }
-        .k-row span:first-child { color: #fff; }
-        .k-row span:last-child { display: flex; gap: 3px; }
-
-        @media (min-width: 1100px) and (pointer: fine) {
-            #hud-keys { display: block; }
-            #zoom-slider-wrap { display: none; }
-            .zoom-controls { flex-direction: row; }
+        .sb-ev { display: flex; gap: 8px; font-size: 12px; font-weight: 600; line-height: 1.35; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.07); }
+        .sb-ev:first-child { border-top: 0; }
+        .sb-evt { color: rgba(255,255,255,0.45); font-variant-numeric: tabular-nums; flex: none; width: 34px; }
+        .sb-ev.bad span:last-child { color: #fca5a5; }
+        .sb-ev.good span:last-child { color: #86efac; }
+        .sb-ev.war span:last-child { color: #fde68a; }
+        .sb-empty { font-size: 12px; color: rgba(255,255,255,0.45); padding: 4px 0; }
+        .sb-dip { display: flex; align-items: center; gap: 7px; min-height: 40px; font-size: 13px; font-weight: 600; border-top: 1px solid rgba(255,255,255,0.07); }
+        .sb-dip:first-child { border-top: 0; }
+        .sb-btn { border: 0; border-radius: 999px; padding: 7px 12px; min-height: 32px; font-size: 12px; font-weight: 700; background: #0a84ff; color: #fff; cursor: pointer; flex: none; }
+        .sb-btn.on { background: rgba(255,255,255,0.14); color: #fff; }
+        .sb-btn:active { opacity: 0.7; }
+        #sb-tab {
+            position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 39;
+            display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 12px 8px;
+            border: 1px solid rgba(255,255,255,0.12); border-right: 0; border-radius: 14px 0 0 14px;
+            background: rgba(22, 24, 30, 0.88); color: #fff; cursor: pointer;
+            -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: -6px 0 20px rgba(0,0,0,0.3);
         }
-        @media (max-height: 640px) {
-            #hud-stat .st-rows { display: none; }
-            #hud-lb .lb-row:nth-child(n+7) { display: none; }
+        #sb-tab span { writing-mode: vertical-rl; font-size: 12px; font-weight: 700; letter-spacing: 2px; }
+        /* 작은 화면: 사이드바를 좁히고, 아주 좁으면 지도 위에 겹쳐 띄움 */
+        @media (max-width: 1100px) { :root { --sbw: 280px; } .sb-big b { font-size: 34px; } }
+        @media (max-width: 760px) {
+            :root { --sbw: min(300px, 82vw); }
+            body.sb-open #game-container { width: 100%; }
+            #cb-side { box-shadow: -10px 0 30px rgba(0,0,0,0.45); }
         }
-        @media (max-width: 900px) {
-            #hud-lb { width: 200px; top: 62px; left: 10px; padding: 8px 7px 6px; }
-            .lb-row { height: 22px; font-size: 12px; }
-            .lb-row:nth-child(n+7) { display: none; }
-            #minimap-canvas { width: 150px; height: 97px; }
-            #hud-stat { top: 178px; width: 164px; padding: 9px 11px; }
-            .st-big b { font-size: 30px; }
-            .st-time { font-size: 19px; }
-            #capitals-panel { top: 180px; }
+        @media (max-height: 620px) {
+            .sb-big b { font-size: 30px; } .sb-big .sb-time { font-size: 19px; }
+            .sb-li { min-height: 26px; }
         }
+        #minimap-wrap { z-index: 12; }
+        @media (max-width: 900px) { #minimap-canvas { width: 150px; height: 97px; } #capitals-panel { top: 180px; } }
         @media (max-width: 720px) {
-            #hud-lb { display: none; }
             #minimap-wrap { top: auto; bottom: 74px; right: 10px; }
             #minimap-canvas { width: 120px; height: 78px; }
-            #hud-stat { top: 62px; right: 10px; width: auto; padding: 7px 10px; }
-            #hud-stat .st-rows, #hud-stat .st-time { display: none; }
-            .st-big b { font-size: 22px; }
             #zoom-slider-wrap { bottom: 170px; }
+        }
+        @media (min-width: 1100px) and (pointer: fine) {
+            #zoom-slider-wrap { display: none; }
+            .zoom-controls { flex-direction: row; }
         }
 
         /* 시작 화면, 방 화면, 결과 창 */
@@ -1180,6 +1206,101 @@
         #cb-loading .ld-balls span:nth-child(2) { animation-delay: 0.15s; }
         #cb-loading .ld-balls span:nth-child(3) { animation-delay: 0.3s; }
         @keyframes ldhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        /* ==== 애플식 정리: 한 가지 어두운 테마, 또렷한 글자 ==== */
+        :root {
+            --ap-bg: #000000; --ap-1: #1c1c1e; --ap-2: #2c2c2e; --ap-3: #3a3a3c;
+            --ap-line: rgba(84, 84, 88, 0.55); --ap-sub: rgba(235, 235, 245, 0.72); --ap-ter: rgba(235, 235, 245, 0.6);
+            --ap-blue: #0a84ff; --ap-yellow: #ffd60a; --ap-red: #ff453a; --ap-green: #30d158;
+            --gl-bg: rgba(28, 28, 30, 0.86); --gl-line: rgba(84, 84, 88, 0.55); --gl-sub: rgba(235, 235, 245, 0.72); --gl-acc: #ffd60a;
+        }
+        body { letter-spacing: -0.1px; }
+        .glass, .hud-pill, .btn-icon, .skill-btn, #minimap-wrap, #zoom-slider-wrap, #toast-banner, #mp-pause-banner { border-color: var(--ap-line) !important; }
+        .btn-icon.active-toggle { background: var(--ap-blue) !important; color: #fff !important; }
+        #btn-host-console, #btn-room-pill { background: var(--ap-blue) !important; color: #fff !important; }
+        .hud-pill, .btn-icon { font-weight: 600; }
+
+        /* 버튼과 고르기: 파란 바탕에 흰 글자 */
+        .primary-cta { background: var(--ap-blue); color: #fff; box-shadow: none; font-weight: 700; border-radius: 14px; }
+        .primary-cta:disabled { background: var(--ap-3); color: var(--ap-ter); }
+        .mp-btn { background: var(--ap-blue); color: #fff; font-weight: 700; }
+        .mp-btn.ghost { background: var(--ap-3); color: #fff; }
+        .mp-btn:disabled { background: var(--ap-2); color: var(--ap-ter); }
+        .pill-choice, .mini-pills button { background: var(--ap-2); border-color: transparent; color: #fff; font-weight: 600; }
+        .pill-choice.selected, .mini-pills button.selected, .mode-tab.selected { background: var(--ap-blue); color: #fff; border-color: var(--ap-blue); }
+        .mode-tabs { background: var(--ap-2); }
+        .mode-tab { color: var(--ap-sub); font-weight: 600; }
+        .ratio-preset-btn { background: var(--ap-2); border-color: transparent; }
+        .ratio-preset-btn.active { background: var(--ap-blue); color: #fff; }
+        .skill-btn.armed { background: var(--ap-blue) !important; border-color: var(--ap-blue) !important; }
+        .skill-btn.armed .skill-title, .skill-btn.armed .skill-cost, .skill-btn.armed .skill-ic { color: #fff !important; }
+        .hb-badge { background: var(--ap-blue); color: #fff; font-weight: 700; letter-spacing: 0.4px; }
+        .pl-tag.me { background: var(--ap-blue); color: #fff; }
+        .country-option.selected { background: rgba(10, 132, 255, 0.24); border-color: var(--ap-blue); }
+        .room-item { border-left-color: var(--ap-blue); }
+
+        /* 창과 보드: 검은 바탕 위 짙은 회색 판 */
+        .modal-overlay { background: rgba(0, 0, 0, 0.6); }
+        .modal-card { background: rgba(28, 28, 30, 0.96); border-color: var(--ap-line); }
+        .hb-full { background: var(--ap-bg); }
+        .hb-full .glass { background: var(--ap-1); border-color: transparent; }
+        .player-list, .country-grid, .mp-box { background: var(--ap-1); border-color: var(--ap-line); }
+        .hb-full .player-list, .hb-full .country-grid { background: transparent; }
+        .country-option { background: var(--ap-2); border-color: transparent; }
+        .room-status, .rank-row, .swap-row.out, .swap-ask { background: var(--ap-2); border-color: transparent; }
+        .mp-input, .mini-select { background: var(--ap-2); border-color: var(--ap-line); }
+
+        /* 글자: 회색 글씨를 밝게 */
+        .game-subtitle, .country-perk, .hb-sub, .hb-stat small, .pl-sub, .rank-c, .room-info span, #tower-stats-text, .sb-title, .sb-help em { color: var(--ap-sub) !important; }
+        .mp-hint, .mp-empty, .muted, .pl-sub .muted, .sb-sub, .sb-empty, .sb-evt, #sb-room, .lb-val, .sb-big > span { color: var(--ap-ter) !important; }
+        .section-label, .mp-label, .set-row, .hb-status { color: rgba(255, 255, 255, 0.92); }
+        .hb-head, .hb-name-input, .hb-stat b, .game-title, .country-name, .pl-main b, .pl-val, .rank-row b, .rank-v { color: #fff; font-weight: 700; }
+        .hb-name-input { font-weight: 800; }
+
+        /* 내 줄 표시: 흰 줄 대신 파란 줄, 글자는 그대로 흰색 */
+        .pl-no, .lb-no { color: rgba(235, 235, 245, 0.85) !important; font-weight: 700; font-size: 14px; min-width: 20px; width: auto; }
+        .pl-row.mine, .rank-row.mine, .lb-row.me { background: rgba(10, 132, 255, 0.30) !important; color: #fff !important; border-color: transparent !important; box-shadow: inset 3px 0 0 var(--ap-blue); }
+        .pl-row.mine *, .rank-row.mine *, .lb-row.me * { color: #fff !important; }
+        .pl-row.mine .pl-tag.me { background: var(--ap-blue); }
+        .rank-no { color: var(--ap-yellow); }
+
+        /* 사이드바 */
+        #cb-side { background: rgba(28, 28, 30, 0.97); border-left-color: var(--ap-line); }
+        .sb-card { background: var(--ap-2); border-radius: 14px; padding: 12px; }
+        .sb-li { border-top-color: var(--ap-line); font-size: 14px; }
+        .sb-ev, .sb-dip { border-top-color: var(--ap-line); }
+        .sb-t2 { margin-top: 12px; }
+        .sb-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; background: var(--ap-1); border-radius: 10px; }
+        .sb-seg button { border: 0; background: transparent; color: #fff; font-weight: 600; font-size: 13px; min-height: 34px; border-radius: 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
+        .sb-seg button.on { background: var(--ap-3); box-shadow: 0 1px 3px rgba(0,0,0,0.35); }
+        #sb-skills .skills-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        #sb-skills .skill-btn {
+            position: relative; display: grid; grid-template-columns: 28px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 8px; row-gap: 1px;
+            width: 100%; min-width: 0; min-height: 52px; padding: 8px 10px; text-align: left;
+            background: var(--ap-3); border: 1px solid transparent !important; border-radius: 12px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+        }
+        #sb-skills .skill-btn:disabled { opacity: 0.45; }
+        #sb-skills .skill-ic { grid-row: 1 / 3; color: var(--ap-yellow); }
+        #sb-skills .skill-title { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #sb-skills .skill-cost { justify-self: start; background: none; padding: 0; font-size: 12px; font-weight: 600; color: var(--ap-yellow); }
+        #sb-skills .key-chip { top: 6px; right: 6px; background: var(--ap-1); border-color: var(--ap-line); }
+        #cb-side .side-panel { position: static; width: auto; max-width: none; max-height: none; padding: 0; gap: 8px; background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; transform: none; opacity: 1; }
+        #cb-side .side-panel.hidden { display: none; }
+        #cb-side .panel-header { font-size: 15px; font-weight: 700; color: #fff; border-bottom: 0; padding-bottom: 0; }
+        #cb-side .panel-close { width: 30px; height: 30px; border-radius: 50%; background: var(--ap-3); border: 0; color: #fff; }
+        #cb-side .upgrade-btn { width: 100%; min-height: 42px; border-radius: 12px; font-size: 13px; font-weight: 700; background: var(--ap-3) !important; color: #fff !important; }
+        #cb-side #btn-upgrade-tower { background: var(--ap-blue) !important; }
+        #cb-side .upgrade-btn:disabled { opacity: 0.45; }
+        #cb-side #tower-panel > div[style] { background: var(--ap-1) !important; color: var(--ap-sub) !important; }
+        #cb-side .capital-row { background: var(--ap-3) !important; }
+        .sb-selcard { box-shadow: inset 0 0 0 1.5px var(--ap-blue); }
+        /* 사이드바가 열리면 지도 위에는 꼭 필요한 버튼만 */
+        body.sb-open #unit-roster-bar, body.sb-open #domination-bar-wrap, body.sb-open #ratio-wrap, body.sb-open #top-hud .hud-pill[title="전쟁 자금"], body.sb-open #btn-capitals { display: none !important; }
+        body.sb-open #top-hud .hud-pill[title="전쟁 자금"] { display: none !important; }
+        @media (max-width: 760px) { :root { --sbw: min(300px, 72vw); } }
+        @media (pointer: coarse) { .sb-btn { min-height: 36px; } .sb-seg button { min-height: 40px; } #sb-skills .skill-btn { min-height: 56px; } }
+        .mp-net { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ap-ter); }
+        .mp-net-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ap-green); flex: none; }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
@@ -1347,6 +1468,7 @@
                     <div class="mp-empty">열린 방을 불러오는 중이에요.</div>
                 </div>
                 <div id="mp-status-text" class="mp-note"></div>
+                <div class="mp-net"><span class="mp-net-dot"></span><span id="mp-net-status">연결 서버 확인 중</span></div>
             </div>
 
             <div id="solo-pane" class="mpx">
@@ -5102,7 +5224,7 @@ if (document.readyState === 'loading') {
       }
     };
   }
-  function net() { return window.__CBWW_NET || (net._p = net._p || peerNet()); }
+  function net() { return window.__CBWW_NET || (net._p = net._p || (window.__CBWW_USE_PEERJS ? peerNet() : window.__CBWW_FB ? fsNet() : autoNet())); }
 
   // ---------- 상태 ----------
   var M = {
@@ -5149,6 +5271,25 @@ if (document.readyState === 'loading') {
   }
   function scan() {
     if (M.roomId) return;
+    var N = net();
+    if (N.list) {
+      N.list().then(function (arr) {
+        if (M.roomId) return;
+        var rooms = {};
+        arr.forEach(function (x) {
+          var n = +String(x.id).slice(PREFIX.length);
+          if (String(x.id).indexOf(PREFIX) === 0 && n >= 1 && n <= MAX_ROOMS) { var inf = Object.assign({}, x.info); inf.slot = n; rooms[n] = inf; }
+        });
+        M.rooms = rooms; M.scanned = true; renderRoomList();
+      }, function (e) {
+        if (e && e.nolist) { peerScan(); return; }
+        listMsg('온라인 연결 서버에 닿지 못했어요. 와이파이를 확인해 주세요. 잠시 뒤 다시 찾아볼게요.');
+      });
+      return;
+    }
+    peerScan();
+  }
+  function peerScan() {
     ensurePeer().then(function (p) {
       if (M.roomId) return;
       var jobs = [];
@@ -5278,6 +5419,7 @@ if (document.readyState === 'loading') {
     if (key !== h.info) {
       h.info = key;
       h.conns.forEach(function (c) { if (!c.pid) c.send({ t: 'I', info: inf }); });
+      if (M.hostPeer && M.hostPeer.setInfo) M.hostPeer.setInfo(inf);
     }
     applyState(JSON.parse(JSON.stringify(S)));
   }
@@ -5719,6 +5861,259 @@ if (document.readyState === 'loading') {
     else showRoomScreen();
   }
 
+  // ---------- 연결 2 (Firestore로 방 찾기와 연결 신호, 경기 중 메시지는 기기끼리 바로) ----------
+  // 다른 기기끼리 서로 찾지 못하던 문제 때문에, 방 목록과 연결 신호는 학교 게임 사이트의 Firebase 안
+  // 이 게임 전용 칸(cbo_net)에만 둬요. 아카이브의 games, settings는 건드리지 않아요.
+  var FB_CFG = {
+    apiKey: 'AIzaSyCfHxbewzeCgItrSdo39c1iN7Q3Zb7-zPw',
+    authDomain: 'school-game-1ef21.firebaseapp.com',
+    projectId: 'school-game-1ef21',
+    storageBucket: 'school-game-1ef21.firebasestorage.app',
+    messagingSenderId: '1084046485675',
+    appId: '1:1084046485675:web:8e8b3ab32f98990cacafee'
+  };
+  var FS_COL = window.__CBWW_FS_COL || 'cbo_net';
+  var FS_ALIVE = 75000;   // 호스트 신호가 75초 넘게 없으면 닫힌 방
+  var FS_BEAT = 20000;
+  var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
+  var NETSTAT = { fs: '', last: '' };
+  function netStat(k, v) { NETSTAT[k] = v; NETSTAT.last = v; var el = $('mp-net-status'); if (el) { el.textContent = v; var d = el.previousElementSibling; if (d) d.style.background = /정상|바로/.test(v) ? '#30d158' : '#ff9f0a'; } }
+  window.__cbwwNetStat = NETSTAT;
+  var fbP = null;
+  function loadFB() {
+    if (window.__CBWW_FB) return Promise.resolve(window.__CBWW_FB);
+    if (fbP) return fbP;
+    var V = '11.0.2', B = 'https://www.gstatic.com/firebasejs/' + V + '/';
+    fbP = Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-firestore.js')]).then(function (a) {
+      var app = a[0].initializeApp(FB_CFG, 'cbo');
+      var F = a[1];
+      return { db: F.getFirestore(app), F: F };
+    }).catch(function (e) { fbP = null; throw e; });
+    return fbP;
+  }
+  function fsNet() {
+    return {
+      list: function () {
+        return loadFB().then(function (X) {
+          var F = X.F;
+          return F.getDocs(F.query(F.collection(X.db, FS_COL), F.where('room', '==', true), F.limit(30))).then(function (qs) {
+            var out = [], t = now();
+            qs.forEach(function (d) { var v = d.data(); if (v && v.info && t - (v.at || 0) < FS_ALIVE) out.push({ id: d.id, info: v.info }); });
+            netStat('fs', '연결 서버 정상');
+            return out;
+          });
+        }).catch(function (e) { netStat('fs', '연결 서버에 닿지 못했어요 (' + ((e && (e.code || e.message)) || '오류') + ')'); throw e; });
+      },
+      open: function (id) {
+        return loadFB().then(function (X) {
+          var F = X.F, db = X.db, me = id || ('g' + rid(14)), tok = rid(10), conns = {}, connCb = null, seen = {}, dead = false, beat = null, unsub = null;
+          var t0 = now(), myRef = F.doc(db, FS_COL, me), inbox = F.collection(db, FS_COL, me, 'in');
+          function post(dst, k, c, d) {
+            if (dead) return Promise.resolve();
+            return F.addDoc(F.collection(db, FS_COL, dst, 'in'), { s: me, k: k, c: c, d: d === undefined ? '' : JSON.stringify(d), at: now() })
+              .catch(function (e) { netStat('fs', '메시지를 보내지 못했어요 (' + ((e && e.code) || '오류') + ')'); });
+          }
+          function gather(pc) {
+            return new Promise(function (r) {
+              if (pc.iceGatheringState === 'complete') { r(); return; }
+              var t = setTimeout(r, 2500);
+              pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
+            });
+          }
+          function mkConn(dst, key) {
+            var onD = null, onC = null, closed = false, q = [], dc = null, pc = null, lastH = 0, sSeq = 0, rSeq = -1, lazy = {}, lazyT = {}, lastSent = {};
+            var C = {
+              peer: dst, key: key, lastAt: now(), _acc: null,
+              get closed() { return closed; },
+              get direct() { return !!(dc && dc.readyState === 'open'); },
+              send: function (o) {
+                if (closed || !o) return;
+                var direct = !!(dc && dc.readyState === 'open');
+                // 바로 연결이 안 될 때만 서버를 거쳐요. 이때는 횟수를 줄여요 (무료 사용량 아끼기).
+                if (!direct && ((o.t === 'S' && M.room && M.room.status === 'playing') || (o.t === 'G' && !o.now && !(o.g && (o.g.out || o.g.win))))) {
+                  var t = o.t; lazy[t] = o;
+                  if (!lazyT[t]) lazyT[t] = setTimeout(function () { lazyT[t] = null; var x = lazy[t]; lazy[t] = null; lastSent[t] = now(); if (x) raw(x); }, Math.max(0, (lastSent[t] || 0) + 12000 - now()));
+                  return;
+                }
+                if (o.t === 'H' && !direct) { if (now() - lastH < 30000) return; lastH = now(); }
+                if (lazy[o.t]) { lazy[o.t] = null; }
+                raw(o);
+              },
+              onData: function (cb) { onD = cb; if (cb && q.length) { var a = q; q = []; a.forEach(function (o) { cb(o); }); } },
+              onClose: function (cb) { onC = cb; },
+              close: function () {
+                if (closed) return; closed = true; delete conns[key];
+                post(dst, 'x', key);
+                try { if (dc) dc.close(); } catch (e) {} try { if (pc) pc.close(); } catch (e) {}
+                if (onC) onC();
+              }
+            };
+            function raw(o) {
+              if (closed) return;
+              if (o.t === 'S') o = Object.assign({}, o, { q: ++sSeq });
+              if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(o)); return; } catch (e) {} }
+              post(dst, 'm', key, o);
+            }
+            C._in = function (o) {
+              C.lastAt = now();
+              if (!o || typeof o !== 'object') return;
+              if (o.t === 'S' && typeof o.q === 'number') { if (o.q <= rSeq) return; rSeq = o.q; }
+              if (onD) onD(o); else q.push(o);
+            };
+            C._end = function () { if (closed) return; closed = true; delete conns[key]; try { if (pc) pc.close(); } catch (e) {} if (onC) onC(); };
+            C._dc = function (ch) {
+              dc = ch;
+              ch.onmessage = function (ev) { var o = null; try { o = JSON.parse(ev.data); } catch (e) {} if (o) C._in(o); };
+              ch.onopen = function () { netStat('rtc', '기기끼리 바로 연결됐어요'); };
+            };
+            C._pc = function (p) { pc = p; };
+            conns[key] = C;
+            return C;
+          }
+          function newPc() {
+            if (typeof RTCPeerConnection === 'undefined') return null;
+            try { return new RTCPeerConnection(window.__CBWW_ICE || ICE); } catch (e) { return null; }
+          }
+          function onMsg(m) {
+            if (!m || !m.k) return;
+            var C = conns[m.c], d = null;
+            if (m.d) { try { d = JSON.parse(m.d); } catch (e) { d = null; } }
+            if (m.k === 'o') {
+              if (C || !m.s || (m.at && m.at < t0 - 60000)) return;
+              if (!connCb) { post(m.s, 'x', m.c); return; }
+              var nc = mkConn(m.s, m.c), pc = newPc();
+              (async function () {
+                var sdp = null;
+                if (pc && d && d.sdp) {
+                  try {
+                    nc._pc(pc);
+                    pc.ondatachannel = function (ev) { nc._dc(ev.channel); };
+                    await pc.setRemoteDescription(d.sdp);
+                    await pc.setLocalDescription(await pc.createAnswer());
+                    await gather(pc);
+                    sdp = pc.localDescription && { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+                  } catch (e) { sdp = null; }
+                }
+                await post(m.s, 'a', m.c, { sdp: sdp });
+                connCb(nc);
+              })();
+            } else if (m.k === 'a') {
+              if (C && C._acc) { var w = C._acc; C._acc = null; w(d); }
+            } else if (m.k === 'm') {
+              if (C && !C._acc) C._in(d);
+            } else if (m.k === 'x') {
+              if (C) C._end();
+            }
+          }
+          function listen() {
+            unsub = F.onSnapshot(inbox, function (qs) {
+              qs.docChanges().forEach(function (ch) {
+                if (ch.type !== 'added' || seen[ch.doc.id]) return;
+                seen[ch.doc.id] = 1;
+                try { onMsg(ch.doc.data()); } catch (e) {}
+              });
+              netStat('fs', '연결 서버 정상');
+            }, function (e) { netStat('fs', '연결 서버와 끊겼어요 (' + ((e && e.code) || '오류') + ')'); });
+          }
+          async function purge() {
+            try {
+              var qs = await F.getDocs(F.query(inbox, F.limit(400)));
+              var ps = []; qs.forEach(function (d) { seen[d.id] = 1; ps.push(F.deleteDoc(d.ref).catch(function () {})); });
+              await Promise.all(ps);
+            } catch (e) {}
+          }
+          var W = {
+            id: me,
+            onConn: function (cb) { connCb = cb; },
+            setInfo: function (inf) {
+              if (!id || dead) return;
+              W._info = inf;
+              F.setDoc(myRef, { room: true, at: now(), o: tok, info: inf }).catch(function () {});
+            },
+            connect: function (target, ms) {
+              return new Promise(function (ok, no) {
+                var settled = false, C = null, tAll = null;
+                function fail(e) { if (settled) return; settled = true; clearTimeout(tAll); if (C) { C._acc = null; C.close(); } no(e || new Error('fail')); }
+                tAll = setTimeout(function () { fail(new Error('timeout')); }, (ms || 8000) + 4000);
+                F.getDoc(F.doc(db, FS_COL, target)).then(async function (snap) {
+                  var v = snap.exists() ? snap.data() : null;
+                  if (!v || now() - (v.at || 0) > FS_ALIVE) { var er = new Error('peer-unavailable'); er.type = 'peer-unavailable'; fail(er); return; }
+                  if (settled) return;
+                  C = mkConn(target, 'k' + rid(10));
+                  var pc = newPc(), offer = null;
+                  if (pc) {
+                    try {
+                      C._pc(pc);
+                      C._dc(pc.createDataChannel('d', { ordered: true }));
+                      await pc.setLocalDescription(await pc.createOffer());
+                      await gather(pc);
+                      offer = { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+                    } catch (e) { offer = null; }
+                  }
+                  if (settled) return;
+                  C._acc = function (d) {
+                    if (settled) return; settled = true; clearTimeout(tAll);
+                    if (pc && d && d.sdp) { pc.setRemoteDescription(d.sdp).catch(function () {}); }
+                    ok(C);
+                  };
+                  post(target, 'o', C.key, { sdp: offer });
+                }, function (e) { fail(e); });
+              });
+            },
+            destroy: function () {
+              if (dead) return;
+              Object.keys(conns).forEach(function (k) { conns[k].close(); });
+              dead = true; clearInterval(beat); if (unsub) try { unsub(); } catch (e) {}
+              if (id) F.deleteDoc(myRef).catch(function () {});
+              purge();
+            }
+          };
+          if (!id) { listen(); netStat('fs', '연결 서버 정상'); return W; }
+          // 방 자리(번호) 잡기: 살아 있는 방이 있으면 다른 번호로
+          return F.runTransaction(db, async function (tx) {
+            var s = await tx.get(myRef), v = s.exists() ? s.data() : null;
+            if (v && now() - (v.at || 0) < FS_ALIVE && v.o !== tok) { var er = new Error('unavailable-id'); er.type = 'unavailable-id'; throw er; }
+            tx.set(myRef, { room: true, at: now(), o: tok, info: null });
+          }).then(async function () {
+            await purge();
+            listen();
+            beat = setInterval(function () {
+              if (dead) return;
+              F.setDoc(myRef, { room: true, at: now(), o: tok, info: W._info || null }).catch(function () {});
+            }, FS_BEAT);
+            netStat('fs', '연결 서버 정상');
+            return W;
+          });
+        }, function (e) {
+          netStat('fs', '연결 서버를 불러오지 못했어요');
+          throw UErr('온라인 연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+        });
+      }
+    };
+  }
+
+  // Firebase 규칙이 아직 이 칸을 막고 있으면 예전 방식(PeerJS)으로
+  function autoNet() {
+    var pick = null, pP = null;
+    function choose() {
+      if (pick) return Promise.resolve(pick);
+      if (pP) return pP;
+      var f = fsNet();
+      pP = f.list().then(function () { pick = f; pP = null; return f; }, function (e) {
+        pP = null;
+        var perm = /permission/i.test(String((e && (e.code || e.message)) || ''));
+        if (!perm) throw e;
+        pick = peerNet();
+        netStat('fs', '예비 연결 사용 중 (Firebase 규칙 추가가 필요해요)');
+        return pick;
+      });
+      return pP;
+    }
+    return {
+      list: function () { return choose().then(function (n) { if (!n.list) { var er = new Error('nolist'); er.nolist = 1; throw er; } return n.list(); }); },
+      open: function (id) { return choose().then(function (n) { return n.open(id); }); }
+    };
+  }
   function showRoomScreen() {
     if (!M.roomId) return;
     hide('start-modal', true);
@@ -6074,7 +6469,7 @@ if (document.readyState === 'loading') {
     setTimeout(function () { if (el.classList.contains('fade')) el.classList.add('hidden'); }, 260);
   }
 
-  // ---------- 패널 만들기 ----------
+  // ---------- 사이드바 ----------
   var KEYS = [
     ['화면 이동', ['W', 'A', 'S', 'D']],
     ['여러 곳 고르기', ['Shift', '드래그']],
@@ -6085,24 +6480,77 @@ if (document.readyState === 'loading') {
     ['수도 목록', ['Tab']],
     ['동맹 맺기', ['우클릭']]
   ];
+  var TOUCH = [
+    ['공격', '내 땅에서 적 땅으로 끌기'],
+    ['지도 이동', '두 손가락으로 끌기'],
+    ['확대·축소', '두 손가락 벌리기·오므리기'],
+    ['동맹', '다른 나라 땅을 길게 누르기, 또는 외교 목록'],
+    ['기지 강화', '내 땅을 한 번 누르면 이 사이드바 위에 나와요'],
+    ['여러 곳 고르기', '왼쪽 아래 올가미 버튼'],
+    ['스킬', '사이드바의 스킬을 누른 뒤 지도에서 목표 누르기']
+  ];
   function chip(t) { return '<span class="key-chip">' + esc(t) + '</span>'; }
+  var SVG = {
+    close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>',
+    open: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>'
+  };
+  var SB = { open: false, built: false, feed: [], owners: null, caps: null, lastMine: -1, lastFeedKey: '', lastDip: '' };
+  function isTouch() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window); }
+  function prefOpen() {
+    var v = null; try { v = localStorage.getItem('cbww_sb'); } catch (e) {}
+    if (v === '1') return true; if (v === '0') return false;
+    return window.innerWidth >= 1000;
+  }
   function build() {
-    var gc = $('game-container'); if (!gc || $('hud-lb')) return;
-    var lb = document.createElement('div'); lb.id = 'hud-lb'; lb.className = 'glass hidden-hud';
-    lb.innerHTML = '<div class="lb-head"><b id="lb-title">국가 순위</b><span id="lb-sub"></span></div><div id="lb-rows"></div>';
-    var st = document.createElement('div'); st.id = 'hud-stat'; st.className = 'glass hidden-hud';
-    st.innerHTML = '<div class="st-big"><b id="st-rank">-</b><span id="st-of"></span></div>' +
-      '<div class="st-time" id="st-time">0:00</div>' +
-      '<div class="st-rows">' +
-      '<div class="st-row">' + chip('영토') + '<span>내 땅</span><b id="st-land">0</b></div>' +
-      '<div class="st-row">' + chip('병력') + '<span>전체 병력</span><b id="st-troops">0</b></div>' +
-      '<div class="st-row">' + chip('경쟁') + '<span id="st-rival-l">남은 경쟁국</span><b id="st-rivals">0</b></div>' +
+    var gc = $('game-container'); if (!gc || $('cb-side')) return;
+    var sd = document.createElement('aside'); sd.id = 'cb-side'; sd.className = 'hidden-hud';
+    sd.innerHTML =
+      '<div class="sb-head"><b>전황</b><span id="sb-room"></span><button type="button" class="sb-x" id="sb-close" aria-label="사이드바 접기">' + SVG.close + '</button></div>' +
+      '<div class="sb-scroll">' +
+        '<section class="sb-card sb-me">' +
+          '<div class="sb-big"><b id="st-rank">-</b><span id="st-of"></span><span class="sb-time" id="st-time">0:00</span></div>' +
+          '<div class="sb-list">' +
+            '<div class="sb-li"><span>내 땅</span><b id="st-land">0</b></div>' +
+            '<div class="sb-li"><span>전체 병력</span><b id="st-troops">0</b></div>' +
+            '<div class="sb-li"><span>전쟁 자금</span><b id="st-gold">0</b></div>' +
+            '<div class="sb-li"><span id="st-rival-l">남은 경쟁국</span><b id="st-rivals">0</b></div>' +
+            '<div class="sb-li"><span>동맹국</span><b id="st-allies">0</b></div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="sb-card sb-selcard" id="sb-sel-card" hidden><div id="sb-sel"></div></section>' +
+        '<section class="sb-card"><div class="sb-title">스킬<span class="sb-sub" id="sb-gold2"></span></div><div id="sb-skills"></div>' +
+          '<div class="sb-title sb-t2">한 번에 보낼 병력<span class="sb-sub" id="sb-ratio-v"></span></div>' +
+          '<div class="sb-seg" id="sb-ratio"><button type="button" data-v="25">25%</button><button type="button" data-v="50">50%</button><button type="button" data-v="70">70%</button><button type="button" data-v="100">100%</button></div></section>' +
+        '<section class="sb-card"><div class="sb-title">지도</div><div id="sb-map"></div></section>' +
+        '<section class="sb-card"><div class="sb-title"><span id="lb-title">국가 순위</span><span class="sb-sub" id="lb-sub"></span></div><div id="lb-rows"></div></section>' +
+        '<section class="sb-card"><div class="sb-title">전투 소식</div><div id="sb-feed"><div class="sb-empty">아직 소식이 없어요.</div></div></section>' +
+        '<section class="sb-card"><div class="sb-title">외교<span class="sb-sub">동맹 40G</span></div><div id="sb-dip"><div class="sb-empty">아직 만난 나라가 없어요.</div></div></section>' +
+        '<section class="sb-card" id="sb-cap-card" hidden><div id="sb-cap"></div></section>' +
+        '<section class="sb-card"><div class="sb-title">조작</div><div id="sb-help"></div></section>' +
       '</div>';
-    var ky = document.createElement('div'); ky.id = 'hud-keys'; ky.className = 'glass';
-    ky.innerHTML = '<div class="k-title">조작</div>' + KEYS.map(function (k) {
-      return '<div class="k-row"><span>' + esc(k[0]) + '</span><span>' + k[1].map(chip).join('') + '</span></div>';
-    }).join('');
-    gc.appendChild(lb); gc.appendChild(st); gc.appendChild(ky);
+    document.body.appendChild(sd);
+    var tab = document.createElement('button'); tab.type = 'button'; tab.id = 'sb-tab'; tab.className = 'hidden-hud';
+    tab.setAttribute('aria-label', '전황 사이드바 열기'); tab.innerHTML = SVG.open + '<span>전황</span>';
+    document.body.appendChild(tab);
+    $('sb-close').addEventListener('click', function () { setOpen(false, true); });
+    tab.addEventListener('click', function () { setOpen(true, true); });
+    $('sb-dip').addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-ally]'); if (!b) return;
+      var g = window.game; if (!g || !g.isRunning || !g.toggleAllianceWith) return;
+      g.toggleAllianceWith(b.getAttribute('data-ally')); SB.lastDip = ''; tick();
+    });
+    $('sb-ratio').addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-v]'); if (!b) return;
+      var p = document.querySelector('#ratio-presets .ratio-preset-btn[data-val="' + b.getAttribute('data-v') + '"]');
+      if (p) p.click();
+      var pop = $('ratio-popover'); if (pop) pop.classList.add('hidden');
+      syncRatio();
+    });
+    watchPanel('tower-panel', 'sb-sel-card', true);
+    watchPanel('capitals-panel', 'sb-cap-card', false);
+    $('sb-help').innerHTML = isTouch()
+      ? TOUCH.map(function (k) { return '<div class="sb-li sb-help"><span>' + esc(k[0]) + '</span><em>' + esc(k[1]) + '</em></div>'; }).join('')
+      : KEYS.map(function (k) { return '<div class="sb-li"><span>' + esc(k[0]) + '</span><span class="sb-keys">' + k[1].map(chip).join('') + '</span></div>'; }).join('');
     // 스킬 버튼: [1] 글자 대신 키 칩
     document.querySelectorAll('.skill-btn').forEach(function (b) {
       var t = b.querySelector('.skill-title'); if (!t || b.querySelector('.key-chip')) return;
@@ -6112,6 +6560,112 @@ if (document.readyState === 'loading') {
     var css = document.createElement('style');
     css.textContent = '.hidden-hud{display:none!important}';
     document.head.appendChild(css);
+    SB.open = prefOpen();
+    SB.built = true;
+  }
+  function syncRatio() {
+    var g = window.game; if (!g) return;
+    var v = Math.round((g.sendRatio || 0.5) * 100);
+    $('sb-ratio-v').textContent = v + '%';
+    var bs = $('sb-ratio').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', +bs[i].getAttribute('data-v') === v);
+  }
+  function watchPanel(pid, cid, toTop) {
+    var p = $(pid), c = $(cid); if (!p || !c || !window.MutationObserver) return;
+    var f = function () {
+      var hid = p.classList.contains('hidden');
+      c.hidden = hid;
+      if (!hid && toTop && SB.open && p.parentNode && p.parentNode.id === 'sb-sel') { var sc = document.querySelector('#cb-side .sb-scroll'); if (sc && sc.scrollTo) sc.scrollTo({ top: 0, behavior: 'smooth' }); }
+    };
+    new MutationObserver(f).observe(p, { attributes: true, attributeFilter: ['class'] });
+    f();
+  }
+  function mv(el, slot, inSide) {
+    if (!el || !slot) return;
+    if (!el.__home) el.__home = { p: el.parentNode, n: el.nextSibling };
+    if (inSide) { if (el.parentNode !== slot) slot.appendChild(el); return; }
+    var h = el.__home; if (el.parentNode === h.p) return;
+    if (h.n && h.n.parentNode === h.p) h.p.insertBefore(el, h.n); else h.p.appendChild(el);
+  }
+  function placeAll(inSide) {
+    mv(document.querySelector('.skills-row'), $('sb-skills'), inSide);
+    mv($('tower-panel'), $('sb-sel'), inSide);
+    mv($('capitals-panel'), $('sb-cap'), inSide);
+  }
+  function placeMap(inSide) {
+    var mm = $('minimap-wrap'), slot = $('sb-map'), gc = $('game-container'); if (!mm || !slot || !gc) return;
+    if (inSide && mm.parentNode !== slot) slot.appendChild(mm);
+    else if (!inSide && mm.parentNode !== gc) gc.appendChild(mm);
+  }
+  var lastShown = null;
+  function applySide(running) {
+    var show = running && SB.open, body = document.body;
+    var key = running + ':' + SB.open;
+    if (key === lastShown) return;
+    lastShown = key;
+    $('cb-side').classList.toggle('hidden-hud', !show);
+    $('sb-tab').classList.toggle('hidden-hud', !running || SB.open);
+    body.classList.toggle('sb-open', show);
+    placeMap(show);
+    placeAll(show);
+    setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 0);
+  }
+  function setOpen(v, save) {
+    SB.open = !!v;
+    if (save) { try { localStorage.setItem('cbww_sb', v ? '1' : '0'); } catch (e) {} }
+    var g = window.game; applySide(!!(g && g.isRunning && g.territories && g.territories.length));
+    if (v) tick();
+  }
+
+  // ---------- 전투 소식 ----------
+  function cname(id) { var c = C(id); return c ? c.name : (id === 'neutral' ? '중립' : String(id || '')); }
+  function pushFeed(text, kind) {
+    var g = window.game;
+    SB.feed.unshift({ t: fmt(elapsed), m: String(text), k: kind || '' });
+    if (SB.feed.length > 40) SB.feed.length = 40;
+  }
+  var FEED_RE = /함락|동맹|합병|섬멸|발동|투하|명중|성공|경고|전환|레벨업/;
+  function watchWorld(g) {
+    var me = g.playerCountryId, ts = g.territories, owners = SB.owners;
+    var lost = {}, won = 0, wonFrom = {};
+    if (!owners || owners.length !== ts.length) { SB.owners = ts.map(function (t) { return t.owner; }); return; }
+    for (var i = 0; i < ts.length; i++) {
+      var o = owners[i], n = ts[i].owner;
+      if (o === n) continue;
+      if (ts[i].isCapital && o && o !== 'neutral' && n && n !== 'neutral' && n !== me && o !== me) {
+        pushFeed(cname(n) + '이(가) ' + cname(o) + ' 수도를 함락했어요', 'war');
+      }
+      if (o === me && n !== me) lost[n] = (lost[n] || 0) + 1;
+      if (n === me && o !== me) { won++; if (o && o !== 'neutral') wonFrom[o] = (wonFrom[o] || 0) + 1; }
+      owners[i] = n;
+    }
+    Object.keys(lost).forEach(function (k) { pushFeed(cname(k) + '에게 내 땅 ' + lost[k] + '곳을 빼앗겼어요', 'bad'); });
+    if (won) {
+      var from = Object.keys(wonFrom).map(cname).slice(0, 2).join(', ');
+      pushFeed('땅 ' + won + '곳을 점령했어요' + (from ? ' (' + from + ')' : ''), 'good');
+    }
+  }
+  function renderFeed() {
+    var k = SB.feed.length ? SB.feed[0].t + SB.feed[0].m + SB.feed.length : '';
+    if (k === SB.lastFeedKey) return; SB.lastFeedKey = k;
+    var el = $('sb-feed'); if (!el) return;
+    el.innerHTML = SB.feed.length ? SB.feed.slice(0, 14).map(function (f) {
+      return '<div class="sb-ev ' + f.k + '"><span class="sb-evt">' + esc(f.t) + '</span><span>' + esc(f.m) + '</span></div>';
+    }).join('') : '<div class="sb-empty">아직 소식이 없어요.</div>';
+  }
+  function renderDip(g, R) {
+    var me = g.playerCountryId, vis = g.visibleSet, seen = {};
+    if (vis && vis.size) { for (var i = 0; i < g.territories.length; i++) { var t = g.territories[i]; if (vis.has(t.id) && t.owner && t.owner !== 'neutral' && t.owner !== me) seen[t.owner] = 1; } }
+    g.alliances && g.alliances.forEach && R.list.forEach(function (e) { if (e.id !== me && g.areAllied(e.id, me)) seen[e.id] = 1; });
+    var ids = Object.keys(seen).filter(function (id) { return R.cnt[id]; });
+    ids.sort(function (a, b) { return (R.cnt[b] || 0) - (R.cnt[a] || 0); });
+    var html = ids.slice(0, 12).map(function (id) {
+      var c = C(id) || {}, al = g.areAllied(id, me);
+      return '<div class="sb-dip"><span class="lb-bar" style="background:' + esc(c.color || '#64748b') + '"></span><span class="lb-name">' + esc(c.name || id) + '</span><span class="lb-val">' + (R.cnt[id] || 0) + '곳</span>' +
+        '<button type="button" class="sb-btn' + (al ? ' on' : '') + '" data-ally="' + esc(id) + '">' + (al ? '동맹 끊기' : '동맹') + '</button></div>';
+    }).join('');
+    if (!html) html = '<div class="sb-empty">아직 만난 나라가 없어요.</div>';
+    if (html !== SB.lastDip) { $('sb-dip').innerHTML = html; SB.lastDip = html; }
   }
 
   // ---------- 매 0.4초 갱신 ----------
@@ -6132,10 +6686,12 @@ if (document.readyState === 'loading') {
   }
   function tick() {
     var g = window.game;
-    var lb = $('hud-lb'), st = $('hud-stat'); if (!g || !lb) return;
+    if (!g || !SB.built) return;
     var on = !!(g.isRunning && g.territories && g.territories.length);
-    lb.classList.toggle('hidden-hud', !on); st.classList.toggle('hidden-hud', !on);
-    if (!on) return;
+    applySide(on);
+    if (!on) { SB.owners = null; return; }
+    watchWorld(g);
+    if (!SB.open) return;
     var R = nationRanks(g), me = g.playerCountryId, tot = g.territories.length || 1;
     var myN = R.cnt[me] || 0, myTr = R.troops[me] || 0;
     var M = mp(), inRoom = !!(M && M.inMatch && M.room);
@@ -6155,10 +6711,11 @@ if (document.readyState === 'loading') {
       if (rank > 10) show[9] = arr[rank - 1];
       rows = show.map(function (e) {
         var i = arr.indexOf(e) + 1, c = C(e.c);
-        return rowHtml(i, c ? c.color : '#64748b', e.n, e.win ? '제패' : e.out ? '탈락' : e.pct + '%', e.pid === M.pid, e.out);
+        return rowHtml(i, c ? c.color : '#64748b', e.n + (c ? ' · ' + c.name : ''), e.win ? '제패' : e.out ? '탈락' : e.pct + '%', e.pid === M.pid, e.out);
       }).join('');
       $('lb-title').textContent = '방 순위';
-      $('lb-sub').textContent = (r.name || '') + ' · ' + of + '명';
+      $('lb-sub').textContent = of + '명';
+      $('sb-room').textContent = r.name || '';
       $('st-rival-l').textContent = '같은 방 참가자';
       $('st-rivals').textContent = String(Math.max(0, of - 1));
     } else {
@@ -6169,19 +6726,68 @@ if (document.readyState === 'loading') {
       rows = sh.map(function (e) {
         var i = list.indexOf(e) + 1, c = C(e.id) || {};
         var ally = e.id !== me && g.areAllied && g.areAllied(e.id, me);
-        return rowHtml(i, c.color || '#64748b', c.name || e.id, e.n + '곳', e.id === me, false, ally ? '<span class="lb-dot" style="background:#a855f7" title="동맹">동</span>' : '');
+        return rowHtml(i, c.color || '#64748b', c.name || e.id, e.n + '곳', e.id === me, false, ally ? '<span class="lb-dot" title="동맹">동맹</span>' : '');
       }).join('');
       $('lb-title').textContent = '국가 순위';
       $('lb-sub').textContent = '영토 수';
+      $('sb-room').textContent = '';
       $('st-rival-l').textContent = '남은 경쟁국';
       $('st-rivals').textContent = String(Math.max(0, of - (R.cnt[me] ? 1 : 0)));
     }
     if (rows !== lastKey) { $('lb-rows').innerHTML = rows; lastKey = rows; }
+    var allies = 0; R.list.forEach(function (e) { if (e.id !== me && g.areAllied && g.areAllied(e.id, me)) allies++; });
     $('st-rank').textContent = rank ? rank + '위' : '-';
     $('st-of').textContent = of ? '/' + of : '';
     $('st-time').textContent = fmt(elapsed);
     $('st-land').textContent = myN + '곳 · ' + Math.round(myN / tot * 100) + '%';
     $('st-troops').textContent = num(myTr);
+    $('st-gold').textContent = num(g.gold || 0) + 'G';
+    $('st-allies').textContent = allies + '곳';
+    $('sb-gold2').textContent = '자금 ' + num(g.gold || 0) + 'G';
+    syncRatio();
+    renderFeed();
+    renderDip(g, R);
+  }
+
+  // ---------- 터치: 두 손가락 확대, 길게 눌러 동맹 ----------
+  function touchExtras(g) {
+    var cv = g.canvas; if (!cv) return;
+    var pinch = null, lp = null;
+    function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy) || 1; }
+    cv.addEventListener('touchstart', function (e) {
+      if (!g.isRunning) return;
+      if (e.touches.length === 2) { pinch = { d: dist(e.touches), z: g.cam.zoom }; clearTimeout(lp && lp.t); lp = null; return; }
+      if (e.touches.length !== 1) return;
+      var t0 = e.touches[0], x = t0.clientX, y = t0.clientY;
+      clearTimeout(lp && lp.t);
+      lp = { x: x, y: y, t: setTimeout(function () {
+        if (!lp) return; lp = null;
+        var rc = cv.getBoundingClientRect(), w = g.screenToWorld(x - rc.left, y - rc.top);
+        var hit = g.findTerritoryAt(w.x, w.y);
+        var fog = hit && !g.devRevealFog && g.visibleSet && !g.visibleSet.has(hit.id);
+        if (hit && !fog && hit.owner && hit.owner !== 'neutral' && hit.owner !== g.playerCountryId) {
+          g.isDragging = false; g.isPanning = false;
+          if (g.selectedSources) g.selectedSources.clear();
+          if (g.selectedTargets) g.selectedTargets.clear();
+          g.dragTargetNode = null;
+          g.toggleAllianceWith(hit.owner); SB.lastDip = '';
+          try { if (navigator.vibrate) navigator.vibrate(30); } catch (x) {}
+        }
+      }, 600) };
+    }, { passive: true, capture: true });
+    window.addEventListener('touchmove', function (e) {
+      if (lp && e.touches.length === 1) { var t = e.touches[0]; if (Math.abs(t.clientX - lp.x) + Math.abs(t.clientY - lp.y) > 12) { clearTimeout(lp.t); lp = null; } }
+      if (pinch && e.touches.length === 2 && g.cam) {
+        var z = pinch.z * dist(e.touches) / pinch.d;
+        g.cam.zoom = Math.max(g.cam.minZoom || 0.1, Math.min(g.cam.maxZoom || 3, z));
+        var sl = $('zoom-slider'), lb = $('zoom-slider-label');
+        if (sl) sl.value = g.cam.zoom; if (lb) lb.textContent = Math.round(g.cam.zoom * 100) + '%';
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', function (e) {
+      if (e.touches.length < 2) pinch = null;
+      if (lp) { clearTimeout(lp.t); lp = null; }
+    });
   }
 
   // ---------- 게임에 걸기 ----------
@@ -6191,6 +6797,9 @@ if (document.readyState === 'loading') {
     if (g.__hudHooked) return true;
     g.__hudHooked = true;
     build();
+    touchExtras(g);
+    var st = g.showToast && g.showToast.bind(g);
+    if (st) g.showToast = function (m) { try { if (g.isRunning && FEED_RE.test(String(m))) pushFeed(String(m).replace(/!+$/, ''), ''); } catch (e) {} return st.apply(null, arguments); };
     var up = g.update.bind(g);
     g.update = function (dt) { up(dt); elapsed += dt / (g.gameSpeed || 1); };
     var ld = g.loadSavedGame && g.loadSavedGame.bind(g);
@@ -6203,7 +6812,7 @@ if (document.readyState === 'loading') {
       g.isRunning = false;
       pend = setTimeout(function () {
         pend = null;
-        try { elapsed = 0; lastKey = ''; sm(); }
+        try { elapsed = 0; lastKey = ''; SB.feed = []; SB.owners = null; SB.lastFeedKey = 'x'; SB.lastDip = ''; sm(); }
         catch (e) { try { console.error(e); } catch (x) {} }
         setTimeout(function () { tick(); ldHide(); }, Math.max(60, 450 - (Date.now() - LD.shown)));
       }, 50);
