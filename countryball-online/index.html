@@ -1181,6 +1181,7 @@
         #cb-loading .ld-balls span:nth-child(3) { animation-delay: 0.3s; }
         @keyframes ldhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
     </style>
+<style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
 <body>
 <div id="cb-loading"><div class="ld-balls"><span style="background:#2563eb"></span><span style="background:#ef4444"></span><span style="background:#f5c518"></span></div><div class="ld-title">컨트리볼 세계대전</div><div class="ld-bar"><div class="ld-fill"></div></div><div class="ld-sub">게임을 불러오는 중이에요</div></div>
@@ -1195,7 +1196,7 @@
                 <canvas id="hud-ball-icon" width="24" height="24"></canvas>
                 <span id="hud-country-name">대한민국</span>
             </div>
-            <button class="hud-pill" id="btn-capitals" title="모든 국가 수도 위치 보기 (Tab)">👑 수도</button>
+            <button class="hud-pill" id="btn-capitals" title="모든 국가 수도 위치 보기 (Tab)">수도</button>
             <button class="hud-pill mpx" id="btn-host-console" style="display:none; background:#fef08a;" title="호스트 보드 열기">호스트 보드</button>
             <button class="hud-pill mpx hidden" id="btn-room-pill" style="background:#dbeafe;" title="방 화면 열기">방</button>
         </div>
@@ -1204,14 +1205,14 @@
 
         <div class="hud-group">
             <div class="hud-pill" title="전쟁 자금">
-                <span>💰</span>
+                <span class="gold-ic"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M14.5 9.5a3 3 0 1 0 0 5h-2v-2"/></svg></span>
                 <span id="hud-gold">140</span>
             </div>
             <div id="ratio-wrap">
                 <button class="btn-icon" id="btn-ratio" title="파견 병력 비율 상세 설정">50%</button>
                 <div id="ratio-popover" class="hidden">
                     <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:900; color:#1e293b;">
-                        <span>⚔️ 파견 병력 비율</span>
+                        <span>파견 병력 비율</span>
                         <span id="ratio-slider-label" style="color:#2563eb;">50%</span>
                     </div>
                     <input type="range" id="ratio-slider" min="10" max="100" step="5" value="50" style="width:100%; accent-color:#2563eb; cursor:pointer;">
@@ -1228,40 +1229,40 @@
                 </div>
             </div>
             <button class="btn-icon" id="btn-speed" title="게임 속도 (1x / 2x / 3x)">1x</button>
-            <button class="btn-icon" id="btn-sound" title="효과음 켜기/끄기">🔊</button>
+            <button class="btn-icon" id="btn-sound" title="효과음 켜기/끄기"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9c1.5 1.5 1.5 4.5 0 6M18.5 7c3 3 3 7 0 10"/></svg></button>
         </div>
     </div>
 
     <!-- Bottom Tactical Abilities & Roster -->
     <div id="bottom-hud">
         <div id="unit-roster-bar" title="Shift+드래그(올가미)로 다수 영토 일괄 선택 | Ctrl+U: 전체 기지 강화 | 우클릭: 동맹">
-            <div class="roster-item"><span>🪖 병사</span><span class="roster-count" id="roster-infantry">0</span></div>
-            <div class="roster-item"><span>🥷 특수부대</span><span class="roster-count" id="roster-specops" style="color:#38bdf8;">0</span></div>
-            <div class="roster-item" style="color:#94a3b8; font-size:11px;">| Shift+드래그: 올가미 · Ctrl+U: 일괄강화 · 우클릭: 🤝동맹</div>
+            <div class="roster-item"><span>병사</span><span class="roster-count" id="roster-infantry">0</span></div>
+            <div class="roster-item"><span>특수부대</span><span class="roster-count" id="roster-specops" style="color:#38bdf8;">0</span></div>
+            <div class="roster-item" style="color:#94a3b8; font-size:11px;">| Shift+드래그: 올가미 · Ctrl+U: 일괄강화 · 우클릭: 동맹</div>
         </div>
         <div class="skills-row">
             <button class="skill-btn" id="skill-mobilize" title="[1] 모든 아군 영토에 +10 병력 즉시 충원">
-                <span style="font-size:18px;">📯</span>
+                <span class="skill-ic"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4h3l9 5V5L6 10z"/><path d="M18 8v8"/></svg></span>
                 <span class="skill-title">총동원령 [1]</span>
                 <span class="skill-cost">30G</span>
             </button>
             <button class="skill-btn" id="skill-specops" title="[2] 특수부대 1명 투입: 동맹국 포함 원하는 1곳 정밀 타격">
-                <span style="font-size:18px;">🥷</span>
+                <span class="skill-ic"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>
                 <span class="skill-title">특수부대 [2]</span>
                 <span class="skill-cost">정밀 1점</span>
             </button>
             <button class="skill-btn" id="skill-airstrike" title="[3] 선택한 적 영토 병력 45% 폭격 제거">
-                <span style="font-size:18px;">✈️</span>
+                <span class="skill-ic"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2 7 8 4-8 1-2 8-2-8-8-1 8-4z"/></svg></span>
                 <span class="skill-title">공중 폭격 [3]</span>
                 <span class="skill-cost">45G</span>
             </button>
             <button class="skill-btn" id="skill-nuke" title="[4] 전략 핵미사일 투하! 주변 영토까지 초토화">
-                <span style="font-size:18px;">☢️</span>
+                <span class="skill-ic"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 9V3a9 9 0 0 1 7.8 4.5L14.6 10.5M9.4 10.5L4.2 7.5A9 9 0 0 1 12 3M14.6 13.5l5.2 3A9 9 0 0 1 4.2 16.5l5.2-3"/></svg></span>
                 <span class="skill-title">전략 핵 [4]</span>
                 <span class="skill-cost">120G</span>
             </button>
             <button class="skill-btn" id="skill-shield" title="[5] 12초간 모든 아군 영토 방어력 2배">
-                <span style="font-size:18px;">🛡️</span>
+                <span class="skill-ic"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>
                 <span class="skill-title">방어 태세 [5]</span>
                 <span class="skill-cost">35G</span>
             </button>
@@ -1273,12 +1274,12 @@
 
     <!-- Convenience & Zoom Controls -->
     <div class="zoom-controls">
-        <button class="btn-icon" id="btn-lasso-mode" title="올가미 범위 선택 모드 (Shift+드래그)">〰️</button>
-        <button class="btn-icon" id="btn-select-all" title="화면 내 아군 영토 전체 선택 (Ctrl+A / Q)">▣</button>
-        <button class="btn-icon" id="btn-upgrade-all" title="보유 모든 기지 일괄 강화 (Ctrl+U / U)">⬆️</button>
+        <button class="btn-icon" id="btn-lasso-mode" title="올가미 범위 선택 모드 (Shift+드래그)"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="9" rx="8" ry="5"/><path d="M7 13c-1 2-1 4 1 6"/></svg></button>
+        <button class="btn-icon" id="btn-select-all" title="화면 내 아군 영토 전체 선택 (Ctrl+A / Q)"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/></svg></button>
+        <button class="btn-icon" id="btn-upgrade-all" title="보유 모든 기지 일괄 강화 (Ctrl+U / U)"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V6"/><path d="M6 11l6-6 6 6"/></svg></button>
         <button class="btn-icon" id="btn-zoom-in" title="확대 (+)">+</button>
         <button class="btn-icon" id="btn-zoom-out" title="축소 (−)">−</button>
-        <button class="btn-icon" id="btn-cam-home" title="내 수도로 이동 (Space)">⌖</button>
+        <button class="btn-icon" id="btn-cam-home" title="내 수도로 이동 (Space)"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
     </div>
 
     <!-- Mobile / Tablet Right-Side Zoom Slider Bar -->
@@ -1290,32 +1291,32 @@
     </div>
 
     <!-- Tactical Minimap -->
-    <div id="minimap-wrap" title="미니맵 클릭·드래그로 전장 이동 (👑 왕관은 각국 수도)">
+    <div id="minimap-wrap" title="미니맵 클릭·드래그로 전장 이동 (수도 표시는 각국 수도)">
         <canvas id="minimap-canvas" width="328" height="212"></canvas>
     </div>
 
     <!-- Territory Base Panel -->
     <div class="side-panel hidden" id="tower-panel">
         <div class="panel-header">
-            <span id="tower-panel-title">🪖 병사 기지 #1</span>
+            <span id="tower-panel-title">병사 기지 #1</span>
             <button class="panel-close" id="btn-close-tower">✕</button>
         </div>
         <div id="tower-stats-text" style="font-size:12px; font-weight:800; color:#475569;">
             레벨 Lv.1/5 · 병력 20/150
         </div>
         <div style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:6px 8px; border-radius:10px;">
-            🥷 특수부대: <span id="tower-specops-text">0/3 (훈련 0% · 매우 느림)</span>
+            특수부대: <span id="tower-specops-text">0/3 (훈련 0% · 매우 느림)</span>
         </div>
-        <button class="upgrade-btn" id="btn-convert-specops" style="background:linear-gradient(180deg,#1e293b,#0f172a); color:#38bdf8;">⬛ 특수부대 기지 전환 (병력 10,000 필요)</button>
-        <button class="upgrade-btn" id="btn-launch-specops" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#fff;">🥷 이 기지 특수부대 출격</button>
-        <button class="upgrade-btn" id="btn-upgrade-tower">⬆️ 기지 강화 (Lv.2) · 40G</button>
-        <button class="upgrade-btn" id="btn-panel-upgrade-all" style="background:linear-gradient(180deg,#86efac,#22c55e);">⚡ 보유 모든 기지 일괄 강화 (Ctrl+U)</button>
+        <button class="upgrade-btn" id="btn-convert-specops" style="background:linear-gradient(180deg,#1e293b,#0f172a); color:#38bdf8;">특수부대 기지 전환 (병력 10,000 필요)</button>
+        <button class="upgrade-btn" id="btn-launch-specops" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#fff;">이 기지 특수부대 출격</button>
+        <button class="upgrade-btn" id="btn-upgrade-tower">기지 강화 (Lv.2) · 40G</button>
+        <button class="upgrade-btn" id="btn-panel-upgrade-all" style="background:linear-gradient(180deg,#86efac,#22c55e);">보유 모든 기지 일괄 강화 (Ctrl+U)</button>
     </div>
 
     <!-- World Capitals Locator Panel -->
     <div class="side-panel hidden" id="capitals-panel">
         <div class="panel-header">
-            <span>👑 세계 각국 수도 현황 (함락 시 국가 합병)</span>
+            <span>세계 각국 수도 현황 (함락 시 국가 합병)</span>
             <button class="panel-close" id="btn-close-capitals">✕</button>
         </div>
         <div id="capitals-list" style="display:flex; flex-direction:column; gap:5px;"></div>
@@ -1349,7 +1350,7 @@
             </div>
 
             <div id="solo-pane" class="mpx">
-            <button class="resume-cta hidden" id="btn-resume-save">▶️ 이전 전투 이어서하기 (저장된 데이터 발견)</button>
+            <button class="resume-cta hidden" id="btn-resume-save">이전 전투 이어서하기 (저장된 데이터 발견)</button>
 
             <div id="country-select-phase">
             <div class="section-label">1. 참전 국가 선택 (선진국 30개국 · 중복 선택 잠금)</div>
@@ -1357,9 +1358,9 @@
 
             <div class="section-label">2. 전장 지형 테마</div>
             <div class="option-row" id="map-choices">
-                <button class="pill-choice selected" data-map="world">🌍 세계 대륙</button>
-                <button class="pill-choice" data-map="eurasia">⚔️ 유라시아 전선</button>
-                <button class="pill-choice" data-map="islands">🏝️ 다도해 연합</button>
+                <button class="pill-choice selected" data-map="world">세계 대륙</button>
+                <button class="pill-choice" data-map="eurasia">유라시아 전선</button>
+                <button class="pill-choice" data-map="islands">다도해 연합</button>
             </div>
 
             <div class="section-label">3. AI 난이도</div>
@@ -1473,27 +1474,27 @@
     <!-- Secret Developer Console (Type 0000) -->
     <div class="side-panel hidden" id="dev-panel">
         <div class="panel-header">
-            <span>🛠️ 개발자 모드 (DEV 0000)</span>
+            <span>개발자 모드 (DEV 0000)</span>
             <button class="panel-close" id="btn-close-dev" style="background:#334155;color:#fff;border-color:#64748b;">✕</button>
         </div>
         <div style="font-size:11px; color:#94a3b8; font-weight:700;">
             무한 월드 & 50개국 마스터 디버그 콘솔
         </div>
         <div class="dev-grid">
-            <button class="dev-btn" id="dev-gold">💰 자금 +5,000G</button>
-            <button class="dev-btn" id="dev-inf-gold">♾️ 무한 자금 OFF</button>
-            <button class="dev-btn" id="dev-troops">🪖 전 영토 병력 +150</button>
-            <button class="dev-btn" id="dev-troops-999">🔥 전 영토 병력 999</button>
-            <button class="dev-btn" id="dev-specops-max">🥷 전 영토 특수부대 MAX</button>
-            <button class="dev-btn" id="dev-max-towers">⭐ 전 기지 Lv.5</button>
-            <button class="dev-btn" id="dev-nuke-ready">☢️ 핵미사일 10개 지급</button>
-            <button class="dev-btn" id="dev-carpet-nuke">💥 적 수도 일제 핵폭격</button>
-            <button class="dev-btn" id="dev-ally-all">🤝 전 세계 강제 동맹</button>
-            <button class="dev-btn" id="dev-freeze-ai">🧊 적 AI 정지 OFF</button>
-            <button class="dev-btn" id="dev-god">🛡️ 무적 모드 OFF</button>
-            <button class="dev-btn" id="dev-fast">⚡ 초고속 6x OFF</button>
-            <button class="dev-btn" id="dev-reveal-fog">👁️ 전장의 안개 해제 OFF</button>
-            <button class="dev-btn" id="dev-annex-all">👑 시야 내 세계 통일</button>
+            <button class="dev-btn" id="dev-gold">자금 +5,000G</button>
+            <button class="dev-btn" id="dev-inf-gold">무한 자금 OFF</button>
+            <button class="dev-btn" id="dev-troops">전 영토 병력 +150</button>
+            <button class="dev-btn" id="dev-troops-999">전 영토 병력 999</button>
+            <button class="dev-btn" id="dev-specops-max">전 영토 특수부대 MAX</button>
+            <button class="dev-btn" id="dev-max-towers">전 기지 Lv.5</button>
+            <button class="dev-btn" id="dev-nuke-ready">핵미사일 10개 지급</button>
+            <button class="dev-btn" id="dev-carpet-nuke">적 수도 일제 핵폭격</button>
+            <button class="dev-btn" id="dev-ally-all">전 세계 강제 동맹</button>
+            <button class="dev-btn" id="dev-freeze-ai">적 AI 정지 OFF</button>
+            <button class="dev-btn" id="dev-god">무적 모드 OFF</button>
+            <button class="dev-btn" id="dev-fast">초고속 6x OFF</button>
+            <button class="dev-btn" id="dev-reveal-fog">전장의 안개 해제 OFF</button>
+            <button class="dev-btn" id="dev-annex-all">시야 내 세계 통일</button>
         </div>
     </div>
 
@@ -2536,7 +2537,7 @@ class CountryBallsGame {
             if (raw && btn) {
                 const data = JSON.parse(raw);
                 const cObj = COUNTRIES.find(c => c.id === data.playerCountryId);
-                btn.textContent = `▶️ 이어서하기 (${cObj ? cObj.name : ''} · 자금 ${Math.floor(data.gold)}G)`;
+                btn.textContent = `이어서하기 (${cObj ? cObj.name : ''} · 자금 ${Math.floor(data.gold)}G)`;
                 btn.classList.remove('hidden');
             }
         } catch (err) {
@@ -2598,7 +2599,7 @@ class CountryBallsGame {
             drawCountryBall(hctx, 12, 14, 9, this.playerCountryId, { mood: 'happy' });
 
             this.updateHUD();
-            this.showToast('▶️ 이전 전투를 이어서 진행합니다!');
+            this.showToast('이전 전투를 이어서 진행합니다!');
             return true;
         } catch (err) {
             return false;
@@ -2643,7 +2644,7 @@ class CountryBallsGame {
         if (this.alliances.has(key)) {
             this.alliances.delete(key);
             sfx.hit();
-            this.showToast(`💔 ${other ? other.name : otherId}와(과) 동맹이 파기되었습니다!`);
+            this.showToast(`${other ? other.name : otherId}와(과) 동맹이 파기되었습니다!`);
         } else {
             if (this.gold < 40) {
                 this.showToast('동맹 체결 자금이 부족합니다! (40G 필요)');
@@ -2652,7 +2653,7 @@ class CountryBallsGame {
             this.gold -= 40;
             this.alliances.add(key);
             sfx.capture();
-            this.showToast(`🤝 ${other ? other.name : otherId}와(과) 공식 동맹을 체결했습니다!`);
+            this.showToast(`${other ? other.name : otherId}와(과) 공식 동맹을 체결했습니다!`);
         }
         this.recomputeFogOfWar();
         this.updateHUD();
@@ -2686,7 +2687,7 @@ class CountryBallsGame {
         sfx.capture();
         this.refreshTowerPanel();
         this.updateHUD();
-        this.showToast(`⬆️ 기지 Lv.${t.towerLevel} 강화 완료!`);
+        this.showToast(`기지 Lv.${t.towerLevel} 강화 완료!`);
     }
 
     upgradeAllOwnedBases() {
@@ -2720,7 +2721,7 @@ class CountryBallsGame {
         sfx.capture();
         this.refreshTowerPanel();
         this.updateHUD();
-        this.showToast(`⬆️ 아군 기지 ${upgradedCount}곳 일괄 레벨업 완료!`);
+        this.showToast(`아군 기지 ${upgradedCount}곳 일괄 레벨업 완료!`);
     }
 
     // --- CAPITALS LOCATOR PANEL ---
@@ -2752,7 +2753,7 @@ class CountryBallsGame {
 
             const label = document.createElement('span');
             const tag = isPlayer ? '내 수도' : (isAlly ? '동맹' : '적국');
-            label.textContent = `👑 ${f.name} [${tag}] · 병력 ${Math.floor(cap.troops)}`;
+            label.textContent = `${f.name} [${tag}] · 병력 ${Math.floor(cap.troops)}`;
 
             const jumpBtn = document.createElement('button');
             jumpBtn.textContent = '위치 이동';
@@ -2763,7 +2764,7 @@ class CountryBallsGame {
                 this.cam.x = cap.x;
                 this.cam.y = cap.y;
                 this.cam.zoom = Math.max(this.cam.zoom, 0.52);
-                this.showToast(`👑 ${f.name} 수도 위치로 이동했습니다.`);
+                this.showToast(`${f.name} 수도 위치로 이동했습니다.`);
             });
 
             row.appendChild(label);
@@ -2796,7 +2797,7 @@ class CountryBallsGame {
             this.closeTowerPanel();
             return;
         }
-        const capLabel = t.isSpecOpsBase ? '⬛ 특수부대 기지' : (t.isCapital ? '👑 수도 요새' : '🪖 병사 기지');
+        const capLabel = t.isSpecOpsBase ? '특수부대 기지' : (t.isCapital ? '수도 요새' : '병사 기지');
         document.getElementById('tower-panel-title').textContent = `${capLabel} #${t.id + 1}`;
         document.getElementById('tower-stats-text').textContent =
             `레벨 Lv.${t.towerLevel}/5 · 병력 ${Math.floor(t.troops)}/${t.maxTroops}`;
@@ -2807,24 +2808,24 @@ class CountryBallsGame {
 
         const convBtn = document.getElementById('btn-convert-specops');
         if (t.isSpecOpsBase) {
-            convBtn.textContent = '⬛ 특수부대 기지 활성화 완료 (4칸 타격)';
+            convBtn.textContent = '특수부대 기지 활성화 완료 (4칸 타격)';
             convBtn.disabled = true;
         } else {
-            convBtn.textContent = `⬛ 특수부대 기지 전환 (병력 10,000 필요)`;
+            convBtn.textContent = `특수부대 기지 전환 (병력 10,000 필요)`;
             convBtn.disabled = t.troops < 10000;
         }
 
         const specBtn = document.getElementById('btn-launch-specops');
         specBtn.disabled = t.specOpsCount <= 0 && !t.isSpecOpsBase;
-        specBtn.textContent = t.isSpecOpsBase ? '🥷 4칸 이내 특수부대 정밀 타격' : `🥷 이 기지 특수부대 출격 (${t.specOpsCount}명)`;
+        specBtn.textContent = t.isSpecOpsBase ? '4칸 이내 특수부대 정밀 타격' : `이 기지 특수부대 출격 (${t.specOpsCount}명)`;
 
         const upgBtn = document.getElementById('btn-upgrade-tower');
         if (t.towerLevel >= 5) {
-            upgBtn.textContent = '⭐ 최대 레벨 도달 (Lv.5)';
+            upgBtn.textContent = '최대 레벨 도달 (Lv.5)';
             upgBtn.disabled = true;
         } else {
             const cost = 25 + t.towerLevel * 15;
-            upgBtn.textContent = `⬆️ 기지 강화 (Lv.${t.towerLevel + 1}) · ${cost}G`;
+            upgBtn.textContent = `기지 강화 (Lv.${t.towerLevel + 1}) · ${cost}G`;
             upgBtn.disabled = this.gold < cost;
         }
     }
@@ -2843,8 +2844,8 @@ class CountryBallsGame {
         t.popScale = 1.35;
         sfx.victory();
         this.spawnParticles(t.x, t.y, '#0f172a', 20);
-        this.addFloatingText(t.x, t.y - 30, '⬛ 특수부대 기지 전환!', '#38bdf8');
-        this.showToast('⬛ 특수부대 기지로 전환되었습니다! 이제 4칸 이내 원하는 곳을 타격할 수 있습니다.');
+        this.addFloatingText(t.x, t.y - 30, '특수부대 기지 전환!', '#38bdf8');
+        this.showToast('특수부대 기지로 전환되었습니다! 이제 4칸 이내 원하는 곳을 타격할 수 있습니다.');
         this.refreshTowerPanel();
         this.updateHUD();
     }
@@ -2868,8 +2869,8 @@ class CountryBallsGame {
         document.getElementById('skill-specops').classList.add('armed');
         sfx.select();
         this.showToast(src.isSpecOpsBase
-            ? '⬛ 특수부대 기지 조준: 4칸 이내의 원하는 목표 영토 1곳을 클릭하세요!'
-            : '🥷 특수부대 정밀 타격: 동맹국 포함 원하는 목표 영토 1곳만 클릭하세요!');
+            ? '특수부대 기지 조준: 4칸 이내의 원하는 목표 영토 1곳을 클릭하세요!'
+            : '특수부대 정밀 타격: 동맹국 포함 원하는 목표 영토 1곳만 클릭하세요!');
     }
 
     executeSpecOpsStrike(target) {
@@ -2879,7 +2880,7 @@ class CountryBallsGame {
         if (src && src.isSpecOpsBase) {
             const hops = this.getHopDistance(src.id, target.id, 6);
             if (hops > 4) {
-                this.showToast(`⚠️ 특수부대 기지는 4칸 이내만 공격 가능합니다! (현재 거리: ${hops === Infinity ? '너무 멈' : hops + '칸'})`);
+                this.showToast(`특수부대 기지는 4칸 이내만 공격 가능합니다! (현재 거리: ${hops === Infinity ? '너무 멈' : hops + '칸'})`);
                 return;
             }
         }
@@ -2907,11 +2908,11 @@ class CountryBallsGame {
             target.popScale = 0.78;
             this.spawnExplosion(target.x, target.y, 46);
             this.spawnParticles(target.x, target.y, '#38bdf8', 22);
-            this.addFloatingText(target.x, target.y - 26, `🥷 은밀 타격 -${lost}`, '#38bdf8');
+            this.addFloatingText(target.x, target.y - 26, `은밀 타격 -${lost}`, '#38bdf8');
             if (this.areAllied(target.owner, this.playerCountryId)) {
-                this.showToast('🥷 특수부대 은밀 작전 완료! (동맹 관계는 유지됩니다)');
+                this.showToast('특수부대 은밀 작전 완료! (동맹 관계는 유지됩니다)');
             } else {
-                this.showToast('🥷 특수부대 정밀 1점 타격 성공!');
+                this.showToast('특수부대 정밀 1점 타격 성공!');
             }
         }, 240);
 
@@ -3074,7 +3075,7 @@ class CountryBallsGame {
 
         document.getElementById('btn-sound').addEventListener('click', (e) => {
             sfx.muted = !sfx.muted;
-            e.target.textContent = sfx.muted ? '🔇' : '🔊';
+            document.getElementById('btn-sound').innerHTML = sfx.muted ? '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9c1.5 1.5 1.5 4.5 0 6M18.5 7c3 3 3 7 0 10"/></svg>';
         });
 
         // Territory Panel Controls
@@ -3101,7 +3102,7 @@ class CountryBallsGame {
             sfx.select();
             this.lassoMode = !this.lassoMode;
             e.target.classList.toggle('active-toggle', this.lassoMode);
-            this.showToast(this.lassoMode ? '〰️ 올가미 범위 선택 ON: 드래그로 아군 영토를 감싸 선택하세요!' : '〰️ 올가미 범위 선택 OFF');
+            this.showToast(this.lassoMode ? '올가미 범위 선택 ON: 드래그로 아군 영토를 감싸 선택하세요!' : '올가미 범위 선택 OFF');
         });
         document.getElementById('btn-select-all').addEventListener('click', () => this.selectAllVisibleOwned());
         document.getElementById('btn-upgrade-all').addEventListener('click', () => this.upgradeAllOwnedBases());
@@ -3139,12 +3140,12 @@ class CountryBallsGame {
             this.gold += 5000;
             sfx.capture();
             this.updateHUD();
-            this.showToast('🛠️ [DEV] 전쟁 자금 +5,000G 지급!');
+            this.showToast('[DEV] 전쟁 자금 +5,000G 지급!');
         });
         document.getElementById('dev-inf-gold').addEventListener('click', (e) => {
             this.devInfiniteGold = !this.devInfiniteGold;
             if (this.devInfiniteGold) this.gold = Math.max(this.gold, 99999);
-            e.target.textContent = `♾️ 무한 자금 ${this.devInfiniteGold ? 'ON' : 'OFF'}`;
+            e.target.textContent = `무한 자금 ${this.devInfiniteGold ? 'ON' : 'OFF'}`;
             e.target.classList.toggle('active', this.devInfiniteGold);
             this.updateHUD();
         });
@@ -3156,7 +3157,7 @@ class CountryBallsGame {
                 }
             });
             sfx.capture();
-            this.showToast('🛠️ [DEV] 모든 아군 영토 병력 +150 증원!');
+            this.showToast('[DEV] 모든 아군 영토 병력 +150 증원!');
         });
         document.getElementById('dev-troops-999').addEventListener('click', () => {
             this.territories.forEach(t => {
@@ -3166,7 +3167,7 @@ class CountryBallsGame {
                 }
             });
             sfx.capture();
-            this.showToast('🛠️ [DEV] 전 아군 영토 병력 999 MAX!');
+            this.showToast('[DEV] 전 아군 영토 병력 999 MAX!');
         });
         document.getElementById('dev-specops-max').addEventListener('click', () => {
             this.territories.forEach(t => {
@@ -3175,7 +3176,7 @@ class CountryBallsGame {
             sfx.capture();
             this.refreshTowerPanel();
             this.updateHUD();
-            this.showToast('🛠️ [DEV] 전 영토 특수부대 3/3 MAX 배치!');
+            this.showToast('[DEV] 전 영토 특수부대 3/3 MAX 배치!');
         });
         document.getElementById('dev-max-towers').addEventListener('click', () => {
             this.territories.forEach(t => {
@@ -3186,7 +3187,7 @@ class CountryBallsGame {
             });
             sfx.capture();
             this.refreshTowerPanel();
-            this.showToast('🛠️ [DEV] 모든 아군 기지 Lv.5 업그레이드 완료!');
+            this.showToast('[DEV] 모든 아군 기지 Lv.5 업그레이드 완료!');
         });
         document.getElementById('dev-nuke-ready').addEventListener('click', () => {
             this.gold += 1200;
@@ -3204,9 +3205,9 @@ class CountryBallsGame {
                 this.spawnExplosion(cap.x, cap.y, 140);
                 cap.troops = 1;
                 cap.hitFlash = 0.6;
-                this.addFloatingText(cap.x, cap.y - 26, '☢️ 수도 초토화!', '#facc15');
+                this.addFloatingText(cap.x, cap.y - 26, '수도 초토화!', '#facc15');
             });
-            this.showToast(`🛠️ [DEV] 발견된 적국 수도 ${enemyCapitals.length}곳 일제 핵폭격!`);
+            this.showToast(`[DEV] 발견된 적국 수도 ${enemyCapitals.length}곳 일제 핵폭격!`);
         });
         document.getElementById('dev-ally-all').addEventListener('click', () => {
             COUNTRIES.forEach(f => {
@@ -3216,28 +3217,28 @@ class CountryBallsGame {
             });
             sfx.capture();
             this.recomputeFogOfWar();
-            this.showToast('🛠️ [DEV] 전 세계 50개국 강제 동맹 체결!');
+            this.showToast('[DEV] 전 세계 50개국 강제 동맹 체결!');
         });
         document.getElementById('dev-freeze-ai').addEventListener('click', (e) => {
             this.devFreezeAI = !this.devFreezeAI;
-            e.target.textContent = `🧊 적 AI 정지 ${this.devFreezeAI ? 'ON' : 'OFF'}`;
+            e.target.textContent = `적 AI 정지 ${this.devFreezeAI ? 'ON' : 'OFF'}`;
             e.target.classList.toggle('active', this.devFreezeAI);
         });
         document.getElementById('dev-god').addEventListener('click', (e) => {
             this.devGodMode = !this.devGodMode;
-            e.target.textContent = `🛡️ 무적 모드 ${this.devGodMode ? 'ON' : 'OFF'}`;
+            e.target.textContent = `무적 모드 ${this.devGodMode ? 'ON' : 'OFF'}`;
             e.target.classList.toggle('active', this.devGodMode);
         });
         document.getElementById('dev-fast').addEventListener('click', (e) => {
             const isFast = this.gameSpeed === 6;
             this.gameSpeed = isFast ? 1 : 6;
             document.getElementById('btn-speed').textContent = `${this.gameSpeed}x`;
-            e.target.textContent = `⚡ 초고속 6x ${!isFast ? 'ON' : 'OFF'}`;
+            e.target.textContent = `초고속 6x ${!isFast ? 'ON' : 'OFF'}`;
             e.target.classList.toggle('active', !isFast);
         });
         document.getElementById('dev-reveal-fog').addEventListener('click', (e) => {
             this.devRevealFog = !this.devRevealFog;
-            e.target.textContent = `👁️ 전장의 안개 해제 ${this.devRevealFog ? 'ON' : 'OFF'}`;
+            e.target.textContent = `전장의 안개 해제 ${this.devRevealFog ? 'ON' : 'OFF'}`;
             e.target.classList.toggle('active', this.devRevealFog);
         });
         document.getElementById('dev-annex-all').addEventListener('click', () => {
@@ -3261,7 +3262,7 @@ class CountryBallsGame {
                     this.devMode = true;
                     document.getElementById('dev-panel').classList.toggle('hidden');
                     sfx.capture();
-                    this.showToast('🛠️ 개발자 모드(0000) 활성화!');
+                    this.showToast('개발자 모드(0000) 활성화!');
                 }
             } else if (e.key && e.key.length === 1) {
                 this.devCodeBuffer = '';
@@ -3499,7 +3500,7 @@ class CountryBallsGame {
                 if (hit && !isFogged && hit.owner !== this.playerCountryId) {
                     this.executeSpecOpsStrike(hit);
                 } else {
-                    this.showToast('🥷 시야 내의 타격할 영토 1곳을 선택하세요!');
+                    this.showToast('시야 내의 타격할 영토 1곳을 선택하세요!');
                 }
                 return;
             }
@@ -3508,7 +3509,7 @@ class CountryBallsGame {
                 if (hit && !isFogged && hit.owner !== this.playerCountryId) {
                     this.executeAirstrike(hit);
                 } else {
-                    this.showToast('✈️ 폭격할 시야 내 적 영토를 클릭하세요!');
+                    this.showToast('폭격할 시야 내 적 영토를 클릭하세요!');
                 }
                 return;
             }
@@ -3517,7 +3518,7 @@ class CountryBallsGame {
                 if (hit && !isFogged && hit.owner !== this.playerCountryId) {
                     this.executeNukeStrike(hit);
                 } else {
-                    this.showToast('☢️ 핵탄두를 투하할 시야 내 적 영토를 선택하세요!');
+                    this.showToast('핵탄두를 투하할 시야 내 적 영토를 선택하세요!');
                 }
                 return;
             }
@@ -3617,7 +3618,7 @@ class CountryBallsGame {
                         this.selectedSources.clear();
                         enclosed.forEach(t => this.selectedSources.add(t.id));
                         sfx.capture();
-                        this.showToast(`〰️ 올가미로 아군 영토 ${enclosed.length}곳 선택 완료! 목표 영토를 클릭/드래그하세요.`);
+                        this.showToast(`올가미로 아군 영토 ${enclosed.length}곳 선택 완료! 목표 영토를 클릭/드래그하세요.`);
                     } else {
                         this.showToast('올가미 영역 안에 선택할 아군 영토가 없습니다.');
                     }
@@ -3654,14 +3655,14 @@ class CountryBallsGame {
                         if (tNode && tNode.isCapital && tNode.owner !== 'neutral' && tNode.owner !== this.playerCountryId) {
                             const hops = this.getHopDistance(srcId, tid, 4);
                             if (hops > 3) {
-                                this.showToast('👑 적 수도는 3칸 이하 거리에 있는 영토에서만 공격할 수 있습니다!');
+                                this.showToast('적 수도는 3칸 이하 거리에 있는 영토에서만 공격할 수 있습니다!');
                                 return false;
                             }
                         }
                         if (src.isSpecOpsBase) {
                             const hops = this.getHopDistance(srcId, tid, 5);
                             if (hops > 4) {
-                                this.showToast('⬛ 특수부대 기지는 4칸 이내의 영토만 공격할 수 있습니다!');
+                                this.showToast('특수부대 기지는 4칸 이내의 영토만 공격할 수 있습니다!');
                                 return false;
                             }
                         }
@@ -3686,7 +3687,7 @@ class CountryBallsGame {
                 if (launchedAny) {
                     sfx.dispatch();
                     if (targetCount > 1) {
-                        this.showToast(`⚔️ ${targetCount}개 영토에 병력 균등 분산 출격!`);
+                        this.showToast(`${targetCount}개 영토에 병력 균등 분산 출격!`);
                     }
                 }
                 this.selectedSources.clear();
@@ -3830,8 +3831,8 @@ class CountryBallsGame {
                     this.spawnParticles(target.x, target.y, '#fde047', 16);
                     if (wasCapital && prevOwner !== 'neutral') {
                         const loser = COUNTRIES.find(c => c.id === prevOwner);
-                        this.addFloatingText(target.x, target.y - 26, `👑 수도 함락! +${bonusGold}G`, '#facc15');
-                        this.showToast(`👑 ${loser ? loser.name : prevOwner} 수도 함락! 잔여 영토 ${annexedCount + 1}곳 즉시 합병 (+${bonusGold}G)`);
+                        this.addFloatingText(target.x, target.y - 26, `수도 함락! +${bonusGold}G`, '#facc15');
+                        this.showToast(`${loser ? loser.name : prevOwner} 수도 함락! 잔여 영토 ${annexedCount + 1}곳 즉시 합병 (+${bonusGold}G)`);
                     } else {
                         this.addFloatingText(target.x, target.y - 22, `+${bonusGold}G`, '#facc15');
                     }
@@ -3841,7 +3842,7 @@ class CountryBallsGame {
                     this.screenShake = 8;
                     if (this.inspectedTerritoryId === target.id) this.closeTowerPanel();
                     if (wasCapital) {
-                        this.showToast('🚨 경고! 본국 수도가 함락되었습니다!');
+                        this.showToast('경고! 본국 수도가 함락되었습니다!');
                     }
                 }
 
@@ -3916,7 +3917,7 @@ class CountryBallsGame {
             this.gold += bonusGold;
             this.minimapDirty = true;
             sfx.victory();
-            this.showToast(`🔄 포위 섬멸 성공! 둘러싼 영토 ${encircledCount}칸 즉시 점령 (+${bonusGold}G)`);
+            this.showToast(`포위 섬멸 성공! 둘러싼 영토 ${encircledCount}칸 즉시 점령 (+${bonusGold}G)`);
         }
     }
 
@@ -3936,7 +3937,7 @@ class CountryBallsGame {
                 this.addFloatingText(t.x, t.y - 22, '+10', '#4ade80');
             }
         });
-        this.showToast('📯 총동원령 발동! 모든 아군 영토 병력 +10 증가');
+        this.showToast('총동원령 발동! 모든 아군 영토 병력 +10 증가');
         this.updateHUD();
     }
 
@@ -3950,7 +3951,7 @@ class CountryBallsGame {
         sfx.select();
         document.getElementById('skill-airstrike').classList.toggle('armed', this.airstrikeMode);
         if (this.airstrikeMode) {
-            this.showToast('✈️ 공중 폭격 모드: 폭격할 적 영토를 클릭하세요!');
+            this.showToast('공중 폭격 모드: 폭격할 적 영토를 클릭하세요!');
         }
     }
 
@@ -3964,7 +3965,7 @@ class CountryBallsGame {
         sfx.select();
         document.getElementById('skill-nuke').classList.toggle('armed', this.nukeMode);
         if (this.nukeMode) {
-            this.showToast('☢️ 전략 핵폭격 조준 중: 초토화할 적 중심 영토를 클릭하세요!');
+            this.showToast('전략 핵폭격 조준 중: 초토화할 적 중심 영토를 클릭하세요!');
         }
     }
 
@@ -3993,11 +3994,11 @@ class CountryBallsGame {
                 t.hitFlash = 0.55;
                 t.popScale = 0.72;
                 this.spawnExplosion(t.x, t.y, idx === 0 ? 90 : 48);
-                this.addFloatingText(t.x, t.y - 26, `☢️ -${lost}`, '#facc15');
+                this.addFloatingText(t.x, t.y - 26, `-${lost}`, '#facc15');
             });
         }, 360);
 
-        this.showToast('☢️ 전략 핵탄두 투하 완료! 광역 피해 발생!');
+        this.showToast('전략 핵탄두 투하 완료! 광역 피해 발생!');
         this.updateHUD();
     }
 
@@ -4027,10 +4028,10 @@ class CountryBallsGame {
             target.popScale = 0.82;
             this.spawnParticles(target.x, target.y, '#f97316', 20);
             this.spawnExplosion(target.x, target.y, 44);
-            this.addFloatingText(target.x, target.y - 24, `💥 -${lost}`, '#fb923c');
+            this.addFloatingText(target.x, target.y - 24, `-${lost}`, '#fb923c');
         }, 280);
 
-        this.showToast('💥 정밀 공중 폭격 명중!');
+        this.showToast('정밀 공중 폭격 명중!');
         this.updateHUD();
     }
 
@@ -4039,7 +4040,7 @@ class CountryBallsGame {
         this.gold -= 35;
         this.shieldTimer = 12.0;
         sfx.capture();
-        this.showToast('🛡️ 방어 태세 발동! 12초간 모든 아군 영토 방어력 2배');
+        this.showToast('방어 태세 발동! 12초간 모든 아군 영토 방어력 2배');
         this.updateHUD();
     }
 
@@ -4698,9 +4699,9 @@ class CountryBallsGame {
 
             // Color-Coded Level Badge Pill
             if (t.owner !== 'neutral') {
-                const capCrown = t.isCapital ? '👑' : '';
-                const specBadge = (isPlayer && t.specOpsCount > 0) ? ` 🥷${t.specOpsCount}` : '';
-                const badgeText = isAlly ? `🤝${capCrown}Lv${t.towerLevel}` : `${capCrown}Lv${t.towerLevel}${specBadge}`;
+                const capCrown = t.isCapital ? '수도 ' : '';
+                const specBadge = (isPlayer && t.specOpsCount > 0) ? ` 특수${t.specOpsCount}` : '';
+                const badgeText = isAlly ? `동맹 ${capCrown}Lv${t.towerLevel}` : `${capCrown}Lv${t.towerLevel}${specBadge}`;
 
                 const fontSize = Math.round(10.5 * invZoom);
                 ctx.font = `900 ${fontSize}px "Noto Sans KR", sans-serif`;
@@ -4725,7 +4726,7 @@ class CountryBallsGame {
                 ctx.font = `900 ${Math.round(10.5 * invZoom)}px "Noto Sans KR", sans-serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'bottom';
-                ctx.fillText('💎금광', t.x, t.y - baseRadius - 8 * invZoom);
+                ctx.fillText('금광', t.x, t.y - baseRadius - 8 * invZoom);
             }
 
             // Always-visible Troop Count Number
@@ -4997,32 +4998,87 @@ if (document.readyState === 'loading') {
     c.on('iceStateChanged', function (s) { if (s === 'failed' || s === 'closed') fin(); });
     return W;
   }
+  // 다른 기기끼리 WebRTC 직접 연결이 막히는 망(학교 와이파이 등)에서는 연결 서버를 거쳐 메시지를 주고받아요.
+  var RELAY_AFTER = 3500;
   function peerNet() {
     return {
       open: function (id) {
         return new Promise(function (res, rej) {
           if (typeof Peer === 'undefined') { rej(UErr('연결 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.')); return; }
-          var p, done = false, connCb = null, pend = {};
+          var p, done = false, connCb = null, pend = {}, relay = {};
           var opts = Object.assign({ debug: 0 }, window.__CBWW_PEER_OPTS || {});
           try { p = id ? new Peer(id, opts) : new Peer(opts); } catch (e) { rej(e); return; }
+          function rsend(dst, k, key, d) {
+            try { var s = p.socket; if (s) s.send({ type: 'CANDIDATE', dst: dst, payload: { cbww: 1, k: k, c: key, d: d } }); } catch (e) {}
+          }
+          function relayConn(dst, key) {
+            var onD = null, onC = null, closed = false, q = [];
+            var R = {
+              peer: dst, key: key, relay: true, lastAt: now(), _acc: null,
+              send: function (o) { if (!closed) rsend(dst, 'm', key, o); },
+              onData: function (cb) { onD = cb; if (cb && q.length) { var a = q; q = []; a.forEach(function (o) { cb(o); }); } },
+              onClose: function (cb) { onC = cb; },
+              close: function () { if (closed) return; closed = true; delete relay[key]; rsend(dst, 'x', key); if (onC) onC(); },
+              get closed() { return closed; }
+            };
+            R._in = function (o) { R.lastAt = now(); if (!o || typeof o !== 'object') return; if (onD) onD(o); else q.push(o); };
+            R._end = function () { if (closed) return; closed = true; delete relay[key]; if (onC) onC(); };
+            relay[key] = R;
+            return R;
+          }
           var W = {
             id: null,
             onConn: function (cb) { connCb = cb; },
             connect: function (target, ms) {
               return new Promise(function (ok, no) {
-                var c;
-                try { c = p.connect(target, { reliable: true, serialization: 'json' }); } catch (e) { no(e); return; }
-                if (!c) { no(new Error('no conn')); return; }
-                var t = setTimeout(function () { end(); try { c.close(); } catch (e) {} no(new Error('timeout')); }, ms || 8000);
-                function end() { clearTimeout(t); if (pend[target] === fail) delete pend[target]; }
-                function fail(e) { end(); try { c.close(); } catch (x) {} no(e); }
+                var settled = false, c = null, R = null, t1 = null, tAll = null;
+                function clear() { clearTimeout(t1); clearTimeout(tAll); if (pend[target] === fail) delete pend[target]; }
+                function win(x) { if (settled) { try { x.close(); } catch (e) {} return; } settled = true; clear(); ok(x); }
+                function fail(e) {
+                  if (settled) return; settled = true; clear();
+                  if (c) { try { c.close(); } catch (x) {} c = null; }
+                  if (R) { R._acc = null; R.close(); R = null; }
+                  no(e || new Error('fail'));
+                }
+                function startRelay() {
+                  if (settled || R) return;
+                  if (c) { try { c.close(); } catch (e) {} c = null; }
+                  R = relayConn(target, 'k' + rid(10));
+                  R._acc = function () { win(R); };
+                  rsend(target, 'o', R.key);
+                }
                 pend[target] = fail;
-                c.on('open', function () { end(); ok(wrapConn(c)); });
-                c.on('error', fail);
+                tAll = setTimeout(function () { fail(new Error('timeout')); }, (ms || 8000) + RELAY_AFTER);
+                if (window.__CBWW_FORCE_RELAY) { startRelay(); return; }
+                try { c = p.connect(target, { reliable: true, serialization: 'json' }); } catch (e) { c = null; }
+                if (!c) { startRelay(); return; }
+                var cc = c;
+                t1 = setTimeout(startRelay, RELAY_AFTER);
+                cc.on('open', function () { if (settled || c !== cc) { try { cc.close(); } catch (e) {} return; } c = null; win(wrapConn(cc)); });
+                cc.on('error', function () { if (!settled && c === cc) startRelay(); });
               });
             },
-            destroy: function () { try { p.destroy(); } catch (e) {} }
+            destroy: function () { Object.keys(relay).forEach(function (k) { relay[k].close(); }); try { p.destroy(); } catch (e) {} }
           };
+          try {
+            p.socket.on('message', function (m) {
+              if (!m || m.type !== 'CANDIDATE' || !m.payload || m.payload.cbww !== 1) return;
+              var pl = m.payload, src = m.src, R = relay[pl.c];
+              if (pl.k === 'o') {
+                if (R || !src) return;
+                if (!connCb) { rsend(src, 'x', pl.c); return; }
+                var nw = relayConn(src, pl.c);
+                rsend(src, 'a', pl.c);
+                connCb(nw);
+              } else if (pl.k === 'a') {
+                if (R && R._acc) { var w = R._acc; R._acc = null; w(); }
+              } else if (pl.k === 'm') {
+                if (R && !R._acc) R._in(pl.d);
+              } else if (pl.k === 'x') {
+                if (R) R._end();
+              }
+            });
+          } catch (e) {}
           p.on('open', function (pid) { W.id = pid; if (!done) { done = true; res(W); } });
           p.on('connection', function (c) {
             c.on('open', function () { if (connCb) connCb(wrapConn(c)); else try { c.close(); } catch (e) {} });
@@ -5032,7 +5088,10 @@ if (document.readyState === 'loading') {
             if (!done) { done = true; try { p.destroy(); } catch (e) {} rej(err); return; }
             if (t === 'peer-unavailable') {
               var m = String(err.message || '').match(/peer\s+(\S+)\s*$/i);
-              if (m && pend[m[1]]) pend[m[1]](err);
+              if (m) {
+                if (pend[m[1]]) pend[m[1]](err);
+                Object.keys(relay).forEach(function (k) { var r = relay[k]; if (r && r.peer === m[1] && !r._acc) r._end(); });
+              }
             }
           });
           p.on('disconnected', function () {
