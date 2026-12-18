@@ -2951,6 +2951,8 @@ class CountryBallsGame {
         this.resize();
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('beforeunload', () => this.saveGame());
+        window.addEventListener('pagehide', () => { try { this.saveGame(); } catch (e) {} });
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { this.saveGame(); } catch (e) {} } });
         this.bindCanvasInput();
         requestAnimationFrame((t) => this.loop(t));
     }
@@ -4639,7 +4641,7 @@ class CountryBallsGame {
         this.tickShields(dt);
         this.saveTimer -= dt;
         if (this.saveTimer <= 0) {
-            this.saveTimer = 6.0;
+            this.saveTimer = 30.0;
             this.saveGame();
         }
 
@@ -5533,7 +5535,7 @@ if (document.readyState === 'loading') {
     if (!src || !target || src.id === target.id) return '';
     var d = gd(src, target), o = src.owner;
     // 그림자 부대는 거리 제한 없이 어디든 가요 (적 수도도)
-    if (tierT(src) === 3) return '';
+    if (tierT(src) === 4) return '';
     if (target.isCapital && target.owner !== 'neutral' && target.owner !== o && !this.areAllied(target.owner, o) && d > CAPR) return '적 수도는 3칸 안에서만 칠 수 있어요.';
     if (target.owner === o) return '';
     if (!src.isSpecOpsBase && d > RANGE) return '다른 나라 땅은 5칸 안까지만 칠 수 있어요. 내 땅으로는 얼마든지 보낼 수 있어요.';
@@ -5566,10 +5568,13 @@ if (document.readyState === 'loading') {
       ? '레벨 Lv.' + t.towerLevel + '/5 · ' + P.TIERNAME[tk] + ' ' + this.troopText(t) + '명'
       : '레벨 Lv.' + t.towerLevel + '/5 · 병력 ' + troops.toLocaleString();
 
-    $('tower-specops-text').textContent = tk === 3
-      ? '그림자 1명은 최정예 30명 몫(일반 병사 27,000명 몫)이에요. 거리 제한 없이 어디든 가고 적 수도도 칠 수 있어요. 필요한 만큼만 출병하고, 여러 곳을 고르면 가까운 곳부터 차례로 거쳐 가요. 차지한 곳은 특수부대 막사가 되고 특수부대 1명이 남아 지켜요. 나머지는 돌아와요. 200초마다 1명씩 늘어요.'
-      : t.isSpecOpsBase && t.el
-      ? '검은 최정예 1명은 보라색 특수부대 30명 몫(일반 병사 900명 몫)이고 특수부대보다 더 빨라요. 40초마다 1명씩 늘어요. 필요한 만큼만 출병하고, 여러 곳을 고르면 가까운 곳부터 차례로 거쳐 가요. 차지한 곳은 특수부대 막사가 되고 특수부대 1명이 남아 지켜요. 나머지는 돌아와요. 특수부대를 보내면 50명이 1명이 돼요.'
+    var HI = ' 필요한 만큼만 출병하고, 여러 곳을 고르면 가까운 곳부터 차례로 거쳐 가요. 차지한 곳은 특수부대 막사가 되고 특수부대 1명이 남아 지켜요. 나머지는 돌아와요.';
+    $('tower-specops-text').textContent = tk === 4
+      ? '그림자 1명은 최정예 30명 몫(일반 병사 ' + PU(4).toLocaleString() + '명 몫)이에요. 거리 제한 없이 어디든 가고 적 수도도 칠 수 있어요.' + HI + ' 200초마다 1명씩 늘어요.'
+      : tk === 3
+      ? '최정예 1명은 정예 6명 몫(일반 병사 ' + PU(3).toLocaleString() + '명 몫)이고 정예보다 더 빨라요. 40초마다 1명씩 늘어요.' + HI + ' 정예를 보내면 10명이 1명이 돼요.'
+      : tk === 2
+      ? '검은 정예 1명은 보라색 특수부대 6명 몫(일반 병사 ' + PU(2).toLocaleString() + '명 몫)이고 특수부대보다 더 빨라요. 20초마다 1명씩 늘어요.' + HI + ' 특수부대를 보내면 10명이 1명이 돼요.'
       : t.isSpecOpsBase
       ? '보라색 특수부대 1명은 공격할 때 일반 병사 30명 몫이고 훨씬 빨라요. 출병을 누르고 한 곳을 고르면 그곳으로 가요. 거리 제한이 없고, 적 수도는 3칸 안에서만 칠 수 있어요. 차지하고 남은 특수부대는 막사로 돌아와요. 일반 병사를 보내면 50명이 1명이 돼요.'
       : (troops >= NEED ? '막사로 바꿀 수 있어요. 바꾸면 병사 50명이 특수부대 1명이 돼요.' : '병력 1,000이 되면 막사로 바꿀 수 있어요. (지금 ' + troops + ')' + gatherTip(t));
@@ -5698,29 +5703,36 @@ if (document.readyState === 'loading') {
   P.SF = { IN: IN, POW: POW, CAP: CAPB };
   // 지나가다 부딪힐 때 버티는 힘 (일반 병사는 1)
   window.cbUnitDef = function (u) { return u && u.sf ? (KDEF[u.uk] || 1) : 1; };
-  // 최정예 부대: 특수부대 50명이 최정예 1명, 최정예 1명은 특수부대 30명 몫 (일반 병사 900명 몫)
-  var NEED_EL = 100;    // 최정예 막사로 바꾸는 데 필요한 특수부대 수
-  var ELT = 40;         // 최정예 막사는 40초마다 1명씩 늘어요
-  P.SF.NEED_EL = NEED_EL;
-  // 그림자 부대: 최정예 1,000명이 모이면 바꿀 수 있어요. 최정예 50명이 그림자 1명, 그림자 1명은 최정예 30명 몫
-  var NEED_SH = 1000;   // 그림자 막사로 바꾸는 데 필요한 최정예 수
-  var SHT = 200;        // 그림자 막사는 200초마다 1명씩 늘어요
-  P.SF.NEED_SH = NEED_SH;
-  // 부대 단계: 0 일반, 1 특수부대, 2 최정예, 3 그림자
-  function elv(x) { var e = +x || 0; return e >= 2 ? 2 : e >= 1 ? 1 : 0; }
+  // 부대 단계: 0 일반, 1 특수부대(보라), 2 정예(검정), 3 최정예(검정, 은색 테두리), 4 그림자(검정, 금색 테두리)
+  // 특수부대 100명이 모이면 정예로 (특수부대 10명이 정예 1명, 정예 1명은 특수부대 6명 몫)
+  // 정예 100명이 모이면 최정예로 (정예 10명이 최정예 1명, 최정예 1명은 정예 6명 몫)
+  // 최정예 1,000명이 모이면 그림자로 (최정예 50명이 그림자 1명, 그림자 1명은 최정예 30명 몫)
+  var STEP_CV = [1, IN, 10, 10, 50];     // 한 단계 위 1명이 되려면 아래 단계 몇 명
+  var STEP_PW = [1, POW, 6, 6, 30];      // 한 단계 위 1명은 아래 단계 몇 명 몫
+  var NEED_UP = { 1: 100, 2: 100, 3: 1000 };   // 이 단계에서 다음 단계로 바꾸려면 몇 명
+  var GROW = { 2: 20, 3: 40, 4: 200 };          // 정예 20초, 최정예 40초, 그림자 200초마다 1명씩 늘어요
+  var NEED_EL = NEED_UP[1];
+  var NEED_SH = NEED_UP[3];
+  P.SF.NEED_EL = NEED_EL; P.SF.NEED_UP = NEED_UP; P.SF.NEED_SH = NEED_SH;
+  P.SF.STEP_CV = STEP_CV;
+  var CVT = [1], PUT = [1];
+  for (var _k = 1; _k <= 4; _k++) { CVT[_k] = CVT[_k - 1] * STEP_CV[_k]; PUT[_k] = PUT[_k - 1] * STEP_PW[_k]; }
+  var MAXEL = 3;
+  function elv(x) { var e = Math.floor(+x || 0); return e >= MAXEL ? MAXEL : e > 0 ? e : 0; }
   function tierT(t) { return t && t.isSpecOpsBase ? 1 + elv(t.el) : 0; }
   function tierU(u) { return u && u.sf ? 1 + elv(u.el) : 0; }
-  function PU(k) { return Math.pow(POW, k || 0); }   // 한 명이 일반 병사 몇 명 몫인지
-  function CV(k) { return Math.pow(IN, k || 0); }    // 일반 병사 몇 명이 모여 한 명이 되는지
+  function PU(k) { return PUT[k || 0] || 1; }   // 한 명이 일반 병사 몇 명 몫인지
+  function CV(k) { return CVT[k || 0] || 1; }   // 일반 병사 몇 명이 모여 한 명이 되는지
+  P.MAXEL = MAXEL;
   function q10(x) { return Math.floor((+x || 0) + 1e-6); }   // 소수 없이 1명 단위
   P.tierOf = tierT;
   P.q10 = q10;
-  P.TIERNAME = { 1: '특수부대', 2: '최정예', 3: '그림자' };
+  P.TIERNAME = { 1: '특수부대', 2: '정예', 3: '최정예', 4: '그림자' };
   // 병력 숫자: 1명 단위
   P.troopText = function (t) {
     return Math.floor(t.troops || 0).toLocaleString();
   };
-  P.baseName = function (t) { var k = tierT(t); return k === 3 ? '그림자 막사' : k === 2 ? '최정예 막사' : k === 1 ? '특수부대 막사' : ''; };
+  P.baseName = function (t) { var k = tierT(t); return k ? P.TIERNAME[k] + ' 막사' : ''; };
   // 단계가 다른 부대가 막사에 들어가면: 낮은 단계는 50명이 1명으로 합쳐지고, 높은 단계는 1명이 50명으로 나뉘어요
   function intoBase(u, T) {
     var j = tierU(u), k = tierT(T), n = u.power / PU(j);
@@ -5728,35 +5740,26 @@ if (document.readyState === 'loading') {
     return n * CV(j) / CV(k);
   }
   P.TIER = { PU: PU, CV: CV, U: tierU };
-  P.convertToElite = function () {
-    var t = this.territories[this.inspectedTerritoryId];
-    if (!t || t.owner !== me(this) || tierT(t) !== 1) return;
-    if (t.troops < NEED_EL) { this.showToast('특수부대가 ' + NEED_EL + '명 이상인 막사만 최정예 막사로 바꿀 수 있어요.'); return; }
-    t.el = 1;
-    t.troops = Math.max(1, Math.floor(t.troops / IN));
-    t.elT = 0; t.popScale = 1.35;
+  // 막사를 한 단계 위로: 특수부대 → 정예 → 최정예 → 그림자
+  var UPCOL = { 2: '#0b0b0f', 3: '#e5e7eb', 4: '#f5b301' };
+  P.convertUp = function () {
+    var t = this.territories[this.inspectedTerritoryId], k = tierT(t);
+    if (!t || t.owner !== me(this) || k < 1 || k >= 4) return;
+    var need = NEED_UP[k], nm = P.TIERNAME[k], nx = P.TIERNAME[k + 1], per = STEP_CV[k + 1];
+    if (Math.floor(t.troops) < need) { this.showToast(nm + '가 ' + need.toLocaleString() + '명 이상인 막사만 ' + nx + ' 막사로 바꿀 수 있어요.'); return; }
+    t.el = k;
+    t.troops = Math.max(1, Math.floor(t.troops / per));
+    t.elT = 0; t.popScale = 1.35 + 0.03 * k;
     try { sfx.victory(); } catch (e) {}
-    this.spawnParticles(t.x, t.y, '#0b0b0f', 20);
-    this.addFloatingText(t.x, t.y - 30, '최정예 막사', '#e5e7eb');
-    if (!this.__quiet) this.showToast('최정예 막사가 됐어요. 특수부대 50명이 최정예 1명이 돼서 ' + Math.floor(t.troops) + '명이에요.');
+    this.spawnParticles(t.x, t.y, UPCOL[k + 1], 20 + 2 * k);
+    this.addFloatingText(t.x, t.y - 30, nx + ' 막사', k + 1 === 4 ? '#fde68a' : '#e5e7eb');
+    if (!this.__quiet) this.showToast(nx + ' 막사가 됐어요. ' + nm + ' ' + per + '명이 ' + nx + ' 1명이 돼서 ' + Math.floor(t.troops).toLocaleString() + '명이에요.' + (k + 1 === 4 ? ' 거리 제한 없이 어디든 갈 수 있어요.' : ''));
     this.refreshTowerPanel();
     this.updateHUD();
   };
-  // 최정예 1,000명이 모이면 그림자 막사로 바꿀 수 있어요
-  P.convertToShadow = function () {
-    var t = this.territories[this.inspectedTerritoryId];
-    if (!t || t.owner !== me(this) || tierT(t) !== 2) return;
-    if (t.troops < NEED_SH) { this.showToast('최정예가 ' + NEED_SH.toLocaleString() + '명 이상인 막사만 그림자 막사로 바꿀 수 있어요.'); return; }
-    t.el = 2;
-    t.troops = Math.max(1, Math.floor(t.troops / IN));
-    t.elT = 0; t.popScale = 1.4;
-    try { sfx.victory(); } catch (e) {}
-    this.spawnParticles(t.x, t.y, '#f5b301', 24);
-    this.addFloatingText(t.x, t.y - 30, '그림자 막사', '#fde68a');
-    if (!this.__quiet) this.showToast('그림자 막사가 됐어요. 최정예 50명이 그림자 1명이 돼서 ' + this.troopText(t) + '명이에요. 거리 제한 없이 어디든 갈 수 있어요.');
-    this.refreshTowerPanel();
-    this.updateHUD();
-  };
+  // 예전 이름도 그대로 써요: 특수부대·정예는 한 단계 위로, 최정예는 그림자로
+  P.convertToElite = function () { var t = this.territories[this.inspectedTerritoryId], k = tierT(t); if (k === 1 || k === 2) return this.convertUp(); };
+  P.convertToShadow = function () { var t = this.territories[this.inspectedTerritoryId]; if (tierT(t) === 3) return this.convertUp(); };
   P.convertToSpecOpsBase = function () {
     var t = this.territories[this.inspectedTerritoryId];
     if (!t || t.owner !== me(this) || t.isSpecOpsBase) return;
@@ -5828,7 +5831,7 @@ if (document.readyState === 'loading') {
   };
 
   // 막사에서 한 번에 보낼 특수부대 수. 고르지 않았으면 위쪽 비율(50% 등)대로 보내요
-  // 최정예와 그림자는 고르지 않았으면 0(필요한 만큼만)을 돌려줘요
+  // 정예 이상은 고르지 않았으면 0(필요한 만큼만)을 돌려줘요
   P.sfSendCount = function (src) {
     var all = Math.floor(src.troops || 0);
     if (all < 1) return 0;
@@ -5856,7 +5859,7 @@ if (document.readyState === 'loading') {
   var qd0 = P.queueTroopDispatch;
   P.queueTroopDispatch = function (src, tgt, n, chain) {
     var Q = this.dispatchQueues, n0 = Q.length;
-    // 최정예와 그림자: 한 부대로 묶어서 가고, 여러 곳이면 차례로 거쳐 가요
+    // 정예 이상: 한 부대로 묶어서 가고, 여러 곳이면 차례로 거쳐 가요
     if (src && tgt && tierT(src) >= 2) {
       var k = Math.min(Math.floor(+n || 0), Math.floor(src.troops || 0));
       if (!(k >= 1)) return;
@@ -5893,7 +5896,7 @@ if (document.readyState === 'loading') {
         u.el = elv(q.el);
         u.power = u.power * PU(1 + u.el) * (KPOW[k] || 1);
         u.speed *= (KSPD[k] || 2.2) * (1 + 0.15 * u.el);
-        // 최정예 이상: 한 명이 내는 힘과 보낸 수를 기억해요 (돌아올 때 더 많아지지 않게)
+        // 정예 이상: 한 명이 내는 힘과 보낸 수를 기억해요 (돌아올 때 더 많아지지 않게)
         if (u.el >= 1 && q.remaining === 1 && q.unitPower >= 1) { u.n0 = q.unitPower; u.ppu = u.power / q.unitPower; }
       }
     }
@@ -5916,12 +5919,12 @@ if (document.readyState === 'loading') {
     T.popScale = 1.3;
     if (g.inspectedTerritoryId === T.id) { try { g.refreshTowerPanel(); } catch (e) {} }
     if (g.isTerritoryVisible(T.x, T.y, 160)) {
-      g.spawnParticles(T.x, T.y, elv(T.el) === 2 ? '#f5b301' : T.el ? '#0b0b0f' : '#7c3aed', 14);
+      g.spawnParticles(T.x, T.y, UPCOL[tierT(T)] || '#7c3aed', 14);
       g.addFloatingText(T.x, T.y - 30, g.baseName(T), '#e5e7eb');
     }
   }
 
-  // ---------- 최정예 이상: 필요한 만큼만, 차례로 거쳐 가기 ----------
+  // ---------- 정예 이상: 필요한 만큼만, 차례로 거쳐 가기 ----------
   // 이 땅을 차지하는 데 드는 힘(일반 병사 몫). 내 땅과 동맹 땅은 0
   function needFor(g, o, T) {
     if (!T || T.owner === o || g.areAllied(T.owner, o)) return 0;
@@ -5944,22 +5947,27 @@ if (document.readyState === 'loading') {
     return out;
   }
   P.chainRoute = function (src, list) { return route(src, list); };
-  // 최정예나 그림자 막사에서 여러 곳으로: 한 부대가 가까운 곳부터 하나씩 거쳐 가요. n이 0이면 필요한 만큼만 보내요
-  P.sendChain = function (src, list, n) {
-    if (!src || tierT(src) < 2) return 0;
+  // 정예 이상 막사에서 여러 곳으로: 한 부대가 가까운 곳부터 하나씩 거쳐 가요. n이 0이면 필요한 만큼만 보내요
+  // 갈 순서와 보낼 수를 정해요 (참가자 화면에서도 미리 보여 주려고 따로 둬요)
+  P.chainPlan = function (src, list, n, mine) {
+    if (!src || tierT(src) < 2) return null;
     var self = this, tg = route(src, (list || []).filter(function (t) { return t && t.id !== src.id; }));
-    if (!tg.length) return 0;
+    if (!tg.length) return null;
     var j = tierT(src), all = Math.floor(src.troops || 0);
-    if (all < 1) return 0;
+    if (all < 1) return null;
     var k = Math.floor(+n || 0);
     if (!(k >= 1)) {
       var need = 0; tg.forEach(function (t) { need += needFor(self, src.owner, t); });
-      var lvl = 1 + ((src.towerLevel || 1) - 1) * 0.08, per = PU(j) * (KPOW[this.vkOf(src)] || 1) * lvl * (src.owner === this.playerCountryId ? 1.32 : 1);
+      var lvl = 1 + ((src.towerLevel || 1) - 1) * 0.08, per = PU(j) * (KPOW[this.vkOf(src)] || 1) * lvl * (mine || src.owner === this.playerCountryId ? 1.32 : 1);
       k = Math.max(1, Math.ceil(need * 1.1 / per));
     }
-    k = Math.min(k, all);
-    this.queueTroopDispatch(src, tg[0], k, tg.slice(1).map(function (t) { return t.id; }));
-    return k;
+    return { tg: tg, k: Math.min(k, all) };
+  };
+  P.sendChain = function (src, list, n) {
+    var pl = this.chainPlan(src, list, n);
+    if (!pl) return 0;
+    this.queueTroopDispatch(src, pl.tg[0], pl.k, pl.tg.slice(1).map(function (t) { return t.id; }));
+    return pl.k;
   };
   // 다음 곳으로 이어서 가요
   function goOn(g, from, u, power) {
@@ -5982,7 +5990,7 @@ if (document.readyState === 'loading') {
     if (u.n0) n = Math.min(n, u.n0);
     return n >= 1 && sendBack(g, from, u, n);
   }
-  // 최정예 이상이 도착했을 때. 처리했으면 true
+  // 정예 이상이 도착했을 때. 처리했으면 true
   function eliteArrive(g, u, T) {
     var j = tierU(u), o = u.factionId, chain = u.chain && u.chain.length;
     // 특수부대 1명 몫의 힘 (남겨 두는 만큼)
@@ -6045,7 +6053,7 @@ if (document.readyState === 'loading') {
           becameBase(this, T);
           return;
         }
-        // 막사로 들어가면 단계에 맞게 합쳐져요 (일반 50명 = 특수부대 1명, 특수부대 50명 = 최정예 1명)
+        // 막사로 들어가면 단계에 맞게 합쳐져요 (일반 50명 = 특수부대 1명, 특수부대 10명 = 정예 1명)
         T.troops = (Math.max(0, T.troops + intoBase(u, T)));
         T.popScale = 1.12;
         return;
@@ -6108,12 +6116,14 @@ if (document.readyState === 'loading') {
     // 특수부대는 보라색, 최정예는 검은색
     var ev = elv(u.el);
     // 그림자 부대는 검은색에 금색 테두리와 빛
-    var C = ev === 2 ? { a: '#030304', b: '#07070a', c: '#121014', h: '#0a0a0c', h2: '#141217', h3: '#0d0c10', g: '#f5b301' }
-          : ev ? { a: '#0b0b0f', b: '#111827', c: '#1f2937', h: '#1b2016', h2: '#2a3122', h3: '#232a1d', g: '#cbd5e1' }
+    var C = ev === 3 ? { a: '#030304', b: '#07070a', c: '#121014', h: '#0a0a0c', h2: '#141217', h3: '#0d0c10', g: '#f5b301' }
+          : ev === 2 ? { a: '#050507', b: '#0b0b10', c: '#16161c', h: '#0e0f12', h2: '#1a1c21', h3: '#121318', g: '#f8fafc' }
+          : ev ? { a: '#0b0b0f', b: '#111827', c: '#1f2937', h: '#1b2016', h2: '#2a3122', h3: '#232a1d', g: '#94a3b8' }
                  : { a: '#3b0764', b: '#5b21b6', c: '#7c3aed', h: '#4c1d95', h2: '#6d28d9', h3: '#3b0764', g: '#c4b5fd' };
     var s = (sc || 1), ang = u.angle || 0, tm = performance.now() / 1000;
     ctx.save();
-    if (ev === 2) { col = C.g; ctx.shadowColor = 'rgba(245,179,1,0.85)'; ctx.shadowBlur = 10 * s; }
+    if (ev === 3) { col = C.g; ctx.shadowColor = 'rgba(245,179,1,0.85)'; ctx.shadowBlur = 10 * s; }
+    else if (ev === 2) { col = C.g; ctx.shadowColor = 'rgba(226,232,240,0.8)'; ctx.shadowBlur = 7 * s; }
     if (k === 1) {
       // 특수부대 병사 (최정예는 검은색)
       var bob = Math.abs(Math.sin(u.bobPhase || 0)) * 3.5, r = 10 * s;
@@ -6389,9 +6399,9 @@ if (document.readyState === 'loading') {
       // 병력은 0 밑으로 내려가지 않아요
       if (!(t.troops >= 0)) t.troops = 0;
       if (t.el && t.isSpecOpsBase) {
-        // 최정예 막사는 40초에 1명, 그림자 막사는 200초에 1명씩 늘어요 (최대 인원은 없어요)
+        // 정예 20초, 최정예 40초, 그림자 200초에 1명씩 늘어요 (최대 인원은 없어요)
         t.growthTimer = 0;
-        var sh = elv(t.el) === 2, per = sh ? SHT : ELT;
+        var per = GROW[tierT(t)] || 40;
         if (cl && t.owner !== 'neutral') { t.elT = (t.elT || 0) + dt; if (t.elT >= per) { t.elT -= per; t.troops = Math.floor(t.troops) + 1; } }
       }
     }
@@ -6403,12 +6413,13 @@ if (document.readyState === 'loading') {
     var inv = 1 / Math.min(1, Math.max(0.14, z * 1.55)), T = g.territories, pulse = 0.6 + 0.4 * Math.sin(performance.now() / 300);
     for (var i = 0; i < T.length; i++) {
       var t = T[i];
-      if (t.isSpecOpsBase && elv(t.el) === 2 && g.isTerritoryVisible(t.x, t.y, 120)) {
-        // 그림자 막사: 금색 고리
+      if (t.isSpecOpsBase && t.el >= 2 && g.isTerritoryVisible(t.x, t.y, 120)) {
+        // 최정예 막사: 은색 고리, 그림자 막사: 금색 고리
+        var gold = elv(t.el) === 3;
         ctx.save();
         ctx.beginPath(); ctx.arc(t.x, t.y, 26 * inv, 0, Math.PI * 2);
-        ctx.lineWidth = 3 * inv; ctx.strokeStyle = 'rgba(245,179,1,' + pulse.toFixed(2) + ')';
-        ctx.shadowColor = 'rgba(245,179,1,0.9)'; ctx.shadowBlur = 12 * inv; ctx.stroke();
+        ctx.lineWidth = (gold ? 3 : 2.4) * inv; ctx.strokeStyle = gold ? 'rgba(245,179,1,' + pulse.toFixed(2) + ')' : 'rgba(226,232,240,0.9)';
+        ctx.shadowColor = gold ? 'rgba(245,179,1,0.9)' : 'rgba(226,232,240,0.7)'; ctx.shadowBlur = (gold ? 12 : 8) * inv; ctx.stroke();
         ctx.restore();
       }
       if (!(t.mine || t.isGoldMine)) continue;
@@ -6444,7 +6455,7 @@ if (document.readyState === 'loading') {
       var b = e.target.closest && e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-vk')) { g.setVehicle(+b.getAttribute('data-vk')); return; }
       if (b.id === 'btn-build-mine') g.buildMine();
-      if (b.id === 'btn-convert-elite') { var tt = g.territories[g.inspectedTerritoryId]; if (tt && tierT(tt) === 2) g.convertToShadow(); else g.convertToElite(); }
+      if (b.id === 'btn-convert-elite') { var tt = g.territories[g.inspectedTerritoryId]; if (tt && tierT(tt) === 3) g.convertToShadow(); else g.convertToElite(); }
     });
     return box;
   }
@@ -6465,12 +6476,12 @@ if (document.readyState === 'loading') {
         b.classList.toggle('on', (+b.getAttribute('data-vk')) === vkn);
       });
     }
-    var eb = $('btn-convert-elite'), en = $('tp-el-note'), tk = tierT(t), ce = tk === 1, c3 = tk === 2 && t.troops >= NEED_SH;
+    var eb = $('btn-convert-elite'), en = $('tp-el-note'), tk = tierT(t), ce = tk === 1 || tk === 2, c3 = tk === 3 && t.troops >= NEED_SH;
     eb.style.display = (ce || c3) ? '' : 'none'; en.style.display = (ce || c3) ? '' : 'none';
     if (ce) {
-      var ok = Math.floor(t.troops) >= NEED_EL;
-      en.textContent = ok ? '최정예: 특수부대 50명이 최정예 1명이 돼요. 최정예 1명은 특수부대 30명 몫이에요.' : '최정예: 특수부대가 ' + NEED_EL + '명이 되면 최정예 막사로 바꿀 수 있어요. (지금 ' + Math.floor(t.troops) + ')';
-      eb.textContent = '최정예 막사로 바꾸기 (특수부대 ' + NEED_EL + '명 필요)';
+      var nd = NEED_UP[tk], ok = Math.floor(t.troops) >= nd, nm = P.TIERNAME[tk], nx = P.TIERNAME[tk + 1];
+      en.textContent = ok ? nx + ': ' + nm + ' 10명이 ' + nx + ' 1명이 돼요. ' + nx + ' 1명은 ' + nm + ' 6명 몫이에요.' : nx + ': ' + nm + '가 ' + nd + '명이 되면 ' + nx + ' 막사로 바꿀 수 있어요. (지금 ' + Math.floor(t.troops) + ')';
+      eb.textContent = nx + ' 막사로 바꾸기 (' + nm + ' ' + nd + '명 필요)';
       eb.disabled = !ok;
     } else if (c3) {
       // 최정예가 1,000명 모였을 때만 나와요
@@ -6544,7 +6555,7 @@ if (document.readyState === 'loading') {
         ok.push(t);
       });
       if (!ok.length) { if (why1) { if (why1.indexOf('수도') >= 0) cap++; else sea++; } return; }
-      // 최정예와 그림자는 나눠 보내지 않고, 한 부대가 가까운 곳부터 차례로 거쳐 가요 (필요한 만큼만)
+      // 정예 이상은 나눠 보내지 않고, 한 부대가 가까운 곳부터 차례로 거쳐 가요 (필요한 만큼만)
       var hi = self.tierOf && self.tierOf(s) >= 2 && self.sendChain;
       if (s.troops < (hi || s.isSpecOpsBase ? 1 : 2)) { few++; return; }
       if (hi) {
@@ -6626,15 +6637,16 @@ if (document.readyState === 'loading') {
       if (!open) g.inspectedTerritoryId = (keep === undefined ? null : keep);
     }
   }
-  // 고른 땅 가운데 막사 수, 막사로 바꿀 수 있는 땅 수, 최정예로 바꿀 수 있는 막사 수, 막사들이 모두 같은 병종이면 그 병종
+  // 고른 땅 가운데 막사 수, 막사로 바꿀 수 있는 땅 수, 한 단계 위로 바꿀 수 있는 막사 수, 막사들이 모두 같은 병종이면 그 병종
   function selCounts(g) {
-    var T = g.territories, me = g.playerCountryId, ne = (g.SF && g.SF.NEED_EL) || 100, ns = (g.SF && g.SF.NEED_SH) || 1000, c = { base: 0, conv: 0, el: 0, el3: 0, vk: 0 }, vk = -1;
+    var T = g.territories, me = g.playerCountryId, c = { base: 0, conv: 0, el: 0, el3: 0, vk: 0, nx: '' }, vk = -1;
     g.selectedSources.forEach(function (id) {
       var t = T[id]; if (!t || t.owner !== me) return;
       if (t.isSpecOpsBase) {
         c.base++; var k = g.vkOf ? g.vkOf(t) : 1; vk = vk === -1 ? k : (vk === k ? vk : 0);
-        if (!t.el && t.troops >= ne) c.el++;
-        if ((+t.el || 0) === 1 && t.troops >= ns) c.el3++;
+        var tk = tierK(g, t), nx = nextName(g, t);
+        if ((tk === 1 || tk === 2) && canUp(g, t)) { c.el++; c.nx = c.nx === '' || c.nx === nx ? nx : '*'; }
+        if (tk === 3 && canUp(g, t)) c.el3++;
       } else if (t.troops >= 1000) c.conv++;
     });
     c.vk = vk > 0 ? vk : 0;
@@ -6650,18 +6662,24 @@ if (document.readyState === 'loading') {
     g.showToast(n ? '고른 막사 ' + n + '곳 모두 ' + nm + '로 출병해요.' : '고른 땅에 막사가 없어요.');
     return n;
   };
+  // 막사 단계: 1 특수부대, 2 정예, 3 최정예, 4 그림자
+  function tierK(g, t) { return g.tierOf ? g.tierOf(t) : (t && t.isSpecOpsBase ? 1 + (+t.el || 0) : 0); }
+  function needUp(g, t) { var k = tierK(g, t), N = (g.SF && g.SF.NEED_UP) || { 1: 100, 2: 100, 3: 1000 }; return N[k] || Infinity; }
+  function canUp(g, t) { var k = tierK(g, t); return k >= 1 && k <= 3 && Math.floor(t.troops) >= needUp(g, t); }
+  function nextName(g, t) { var k = tierK(g, t), N = g.TIERNAME || { 1: '특수부대', 2: '정예', 3: '최정예', 4: '그림자' }; return N[k + 1] || ''; }
   P.convertSelected = function (what) {
-    var g = this, T = g.territories, me = g.playerCountryId, n = 0, ids = Array.from(g.selectedSources), ne = (g.SF && g.SF.NEED_EL) || 100, ns = (g.SF && g.SF.NEED_SH) || 1000;
+    var g = this, T = g.territories, me = g.playerCountryId, n = 0, ids = Array.from(g.selectedSources), nm = {};
     g.__quiet = true;
     try {
       ids.forEach(function (id) {
         var t = T[id]; if (!t || t.owner !== me) return;
-        if (what === 'el' && t.isSpecOpsBase && !t.el && t.troops >= ne) { withT(g, t, function () { g.convertToElite(); }); n++; }
+        var tk = tierK(g, t);
+        if (what === 'el' && (tk === 1 || tk === 2) && canUp(g, t)) { nm[nextName(g, t)] = 1; withT(g, t, function () { g.convertToElite(); }); n++; }
         if (what === 'base' && !t.isSpecOpsBase && t.troops >= 1000) { withT(g, t, function () { g.convertToSpecOpsBase(); }); n++; }
-        if (what === 'el3' && t.isSpecOpsBase && (+t.el || 0) === 1 && t.troops >= ns) { withT(g, t, function () { g.convertToShadow(); }); n++; }
+        if (what === 'el3' && tk === 3 && canUp(g, t)) { withT(g, t, function () { g.convertToShadow(); }); n++; }
       });
     } finally { g.__quiet = false; }
-    g.showToast(n ? n + '곳을 ' + (what === 'el' ? '최정예 막사로' : what === 'el3' ? '그림자 막사로' : '특수부대 막사로') + ' 바꿨어요.' : '바꿀 수 있는 땅이 없어요.');
+    g.showToast(n ? n + '곳을 ' + (what === 'el' ? Object.keys(nm).join('·') + ' 막사로' : what === 'el3' ? '그림자 막사로' : '특수부대 막사로') + ' 바꿨어요.' : '바꿀 수 있는 땅이 없어요.');
     return n;
   };
   function thrKey(g, t) { var th = g.threatOn ? g.threatOn(t.id) : null; return th ? Math.round(th.pow) + ':' + Math.round(th.def) + ':' + (th.danger ? 1 : 0) : ''; }
@@ -6725,14 +6743,14 @@ if (document.readyState === 'loading') {
     b.dataset.st = st;
     var one = single(g);
     var scK = one ? '' : (function () { var c = selCounts(g); return [c.base, c.conv, c.el, c.el3, c.vk].join(','); })();
-    var oneKey = one ? [one.id, one.towerLevel, one.isSpecOpsBase ? 1 : 0, (+one.el || 0), one.troops >= ((g.SF && g.SF.NEED_EL) || 100) ? 1 : 0, one.troops >= ((g.SF && g.SF.NEED_SH) || 1000) ? 1 : 0, one.isCapital ? 1 : 0, (one.mine || one.isGoldMine) ? 1 : 0, one.troops >= 1000 ? 1 : 0, one.vk | 0, g.capWait ? g.capWait() : 0, g.hasCapital ? (g.hasCapital(g.playerCountryId) ? 1 : 0) : 1, g.mineCost ? g.mineCost() : 0, g.sfSendCount && one.isSpecOpsBase ? g.sfSendCount(one) : 0, window.cbwwOpt ? window.cbwwOpt.get('nsup') : 5, thrKey(g, one)].join(',') : '';
+    var oneKey = one ? [one.id, one.towerLevel, one.isSpecOpsBase ? 1 : 0, (+one.el || 0), canUp(g, one) ? 1 : 0, one.isCapital ? 1 : 0, (one.mine || one.isGoldMine) ? 1 : 0, one.troops >= 1000 ? 1 : 0, one.vk | 0, g.capWait ? g.capWait() : 0, g.hasCapital ? (g.hasCapital(g.playerCountryId) ? 1 : 0) : 1, g.mineCost ? g.mineCost() : 0, g.sfSendCount && one.isSpecOpsBase ? g.sfSendCount(one) : 0, window.cbwwOpt ? window.cbwwOpt.get('nsup') : 5, thrKey(g, one)].join(',') : '';
     var key = st + '|' + n + '|' + Math.floor(tr) + '|' + cost + '|' + Math.floor(g.gold) + '|' + inSide + '|' + oneKey + '|' + scK + '|' + (g.destPick ? 1 : 0);
     if (key === lastKey) return; lastKey = key;
     var nT = g.selectedTargets ? g.selectedTargets.size : 0;
     var head = st === 'sel' ? '선택 중' : (st === 'idle' ? (one ? landName(one) : '고른 땅') : '공격 지점 선택');
     var tip = st === 'sel' ? '적 땅까지 끌고 가면 그곳으로 출격하고, 여기서 손을 떼면 메뉴가 나와요.'
       : st === 'aim' ? (nT > 1 ? '손을 떼면 ' + nT + '곳으로 나눠서 출격해요.' : '손을 떼면 이곳으로 출격해요. 더 끌면 여러 곳으로 나눠서 가요.')
-      : st === 'pick' ? (one && one.isSpecOpsBase ? ['', '특수부대가', '최정예가', '그림자 부대가'][g.tierOf ? g.tierOf(one) : 1] + ' 갈 곳을 누르세요.' + (g.tierOf && g.tierOf(one) >= 2 ? ' 끌어서 여러 곳을 고르면 차례로 거쳐 가요.' : '') : '적 땅을 누르면 공격, 내 땅을 누르면 병력이 그곳으로 가요. 공격은 5칸 안까지예요.') : '';
+      : st === 'pick' ? (one && one.isSpecOpsBase ? ['', '특수부대가', '정예가', '최정예가', '그림자 부대가'][g.tierOf ? g.tierOf(one) : 1] + ' 갈 곳을 누르세요.' + (g.tierOf && g.tierOf(one) >= 2 ? ' 끌어서 여러 곳을 고르면 차례로 거쳐 가요.' : '') : '적 땅을 누르면 공격, 내 땅을 누르면 병력이 그곳으로 가요. 공격은 5칸 안까지예요.') : '';
     var th = one && g.threatOn ? g.threatOn(one.id) : null;
     if (st === 'idle' && th && th.pow > 0) tip = (th.danger ? '빼앗길 수 있어요. ' : '') + '적 병력 ' + Math.round(th.pow).toLocaleString() + '명이 오고 있어요. 지키는 병력은 ' + Math.round(th.def).toLocaleString() + '명 몫이에요.';
     var info = one ? (one.isSpecOpsBase ? (g.TIERNAME ? g.TIERNAME[g.tierOf(one)] : '특수부대') + ' ' + (g.troopText ? g.troopText(one) : Math.floor(one.troops).toLocaleString()) : '병력 ' + Math.floor(one.troops).toLocaleString()) + ' · Lv.' + one.towerLevel
@@ -6761,9 +6779,11 @@ if (document.readyState === 'loading') {
         h += btn('sfp', '+' + fmt(stp) + '명', 'seg', sfn >= allN);
         h += btn('sfa', '전부 보내기', 'seg' + (sfn && sfn >= allN ? ' on' : ''), allN < 1);
       }
-      if (one.isSpecOpsBase && !one.el) { var ne = g.SF && g.SF.NEED_EL || 100; h += btn('el', one.troops >= ne ? '최정예 막사로 전환' : '최정예 전환 (특수부대 ' + ne + '명 필요)', '', one.troops < ne); }
+      // 특수부대 → 정예 → 최정예 (100명이 모이면 바꿀 수 있어요)
+      var tk1 = tierK(g, one);
+      if (tk1 === 1 || tk1 === 2) { var ne = needUp(g, one), nx1 = nextName(g, one), nm1 = (g.TIERNAME || {})[tk1] || ''; h += btn('el', canUp(g, one) ? nx1 + ' 막사로 전환' : nx1 + ' 전환 (' + nm1 + ' ' + ne + '명 필요)', '', !canUp(g, one)); }
       // 최정예가 1,000명 모였을 때만 나오는 다음 단계
-      if (one.isSpecOpsBase && (+one.el || 0) === 1 && one.troops >= ((g.SF && g.SF.NEED_SH) || 1000)) h += btn('el3', '그림자 막사로 전환', 'primary');
+      if (tk1 === 3 && canUp(g, one)) h += btn('el3', '그림자 막사로 전환', 'primary');
       if (!one.isSpecOpsBase) h += btn('conv', one.troops >= 1000 ? '특수부대 막사로 전환' : '막사 전환 (병력 1,000 필요)', '', one.troops < 1000);
       if (!one.isSpecOpsBase && !(one.mine || one.isGoldMine)) { var mc = g.mineCost ? g.mineCost() : 80; h += btn('mine', '금광 짓기 · ' + mc + 'G', '', g.gold < mc); }
       if (!one.isCapital && !one.isSpecOpsBase) {
@@ -6787,7 +6807,7 @@ if (document.readyState === 'loading') {
         [[1, '병사'], [2, '탱크'], [3, '헬기'], [4, '전투기']].forEach(function (v) { h += btn('va' + v[0], '전체 ' + v[1] + '로', 'seg' + (sc.vk === v[0] ? ' on' : '')); });
       }
       if (sc.conv) h += btn('convall', '전체 특수부대 막사로 (' + sc.conv + '곳)');
-      if (sc.el) h += btn('elall', '전체 최정예 막사로 (' + sc.el + '곳)');
+      if (sc.el) h += btn('elall', (sc.nx && sc.nx !== '*' ? '전체 ' + sc.nx + ' 막사로' : '전체 한 단계 위로') + ' (' + sc.el + '곳)');
       if (sc.el3) h += btn('el3all', '전체 그림자 막사로 (' + sc.el3 + '곳)');
       if (g.devMode) h += btn('admbase', '전체 막사로 (관리자)');
       h += btn('x', '선택 취소', 'ghost');
@@ -6807,7 +6827,7 @@ if (document.readyState === 'loading') {
     var same = nb.length === ob.length && b.children.length === tpl.children.length;
     for (var i = 0; same && i < nb.length; i++) if (nb[i].getAttribute('data-o') !== ob[i].getAttribute('data-o')) same = false;
     for (var j = 0; same && j < tpl.children.length; j++) if (tpl.children[j].className !== b.children[j].className) same = false;
-    if (!same) { b.innerHTML = html; b.__html = html; return; }
+    if (!same) { if (window.cbDown && window.cbDown(b)) return; b.innerHTML = html; b.__html = html; return; }
     for (var k = 0; k < tpl.children.length; k++) {
       var nc = tpl.children[k], oc = b.children[k];
       if (nc.classList.contains('ord-btns')) {
@@ -6824,6 +6844,10 @@ if (document.readyState === 'loading') {
     return t.isSpecOpsBase ? (window.game && window.game.baseName ? window.game.baseName(t) : '특수부대 막사') : t.isCapital ? '수도' : (t.mine || t.isGoldMine) ? '금광 땅' : '내 땅';
   }
   setInterval(paint, 120);
+  // 손을 떼면 바로 위쪽 메뉴를 다시 그려요 (120ms를 기다리지 않게)
+  var pq = 0;
+  function soon() { if (pq) return; pq = requestAnimationFrame(function () { pq = 0; lastKey = ''; try { paint(); } catch (e) {} }); }
+  ['pointerup', 'touchend', 'mouseup', 'keyup'].forEach(function (ev) { document.addEventListener(ev, soon, true); });
   P.paintOrders = function () { lastKey = ''; paint(); };
 
   // ---------- 수도 자동 방어 ----------
@@ -7163,6 +7187,44 @@ if (document.readyState === 'loading') {
 <script>
 /* 컨트리볼 세계대전: 공격 숫자, 막사 안내, 공격 알림, 위험 알림과 지원 보내기 (각각 사이드바에서 켜고 꺼요) */
 (function () {
+
+  // 누르는 동안에는 단추를 새로 만들지 않아요. 바뀐 글자만 그 자리에서 고쳐요
+  if (!window.cbPress) {
+    window.cbPress = { el: null, up: 0 };
+    var cp = window.cbPress;
+    document.addEventListener('pointerdown', function (e) { cp.el = e.target; cp.down = true; clearTimeout(cp.up); }, true);
+    var rel = function () { cp.down = false; clearTimeout(cp.up); cp.up = setTimeout(function () { cp.el = null; }, 400); };
+    document.addEventListener('pointerup', rel, true); document.addEventListener('pointercancel', rel, true);
+    window.cbDown = function (c) { return !!(cp.down && cp.el && c && c.contains && c.contains(cp.el)); };
+    window.cbBusy = function (c) { return !!(cp.el && c && c.contains && c.contains(cp.el)); };
+    var tplM = null;
+    var same = function (a, b) {
+      if (a.childNodes.length !== b.childNodes.length) return false;
+      for (var i = 0; i < a.childNodes.length; i++) {
+        var x = a.childNodes[i], y = b.childNodes[i];
+        if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) return false;
+        if (x.nodeType === 1 && !same(x, y)) return false;
+      }
+      return true;
+    };
+    var patch = function (a, b) {
+      for (var i = 0; i < a.childNodes.length; i++) {
+        var x = a.childNodes[i], y = b.childNodes[i];
+        if (x.nodeType === 3) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+        if (x.nodeType !== 1) continue;
+        var j, at;
+        for (j = x.attributes.length - 1; j >= 0; j--) { at = x.attributes[j].name; if (!y.hasAttribute(at)) x.removeAttribute(at); }
+        for (j = 0; j < y.attributes.length; j++) { at = y.attributes[j]; if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value); }
+        if (x.tagName === 'BUTTON' && x.disabled !== y.disabled) x.disabled = y.disabled;
+        patch(x, y);
+      }
+    };
+    window.cbMorph = function (el, html) {
+      tplM = tplM || document.createElement('div');
+      tplM.innerHTML = html;
+      if (same(el, tplM)) patch(el, tplM); else el.innerHTML = html;
+    };
+  }
   if (typeof CountryBallsGame === 'undefined') return;
   var P = CountryBallsGame.prototype;
   function $(id) { return document.getElementById(id); }
@@ -7217,11 +7279,12 @@ if (document.readyState === 'loading') {
   }
 
   // ---------- 공통 ----------
-  function tierT(t) { return t && t.isSpecOpsBase ? 1 + Math.min(2, +t.el || 0) : 0; }
+  function tierT(t) { return t && t.isSpecOpsBase ? 1 + Math.min(3, +t.el || 0) : 0; }
   function PU(g, k) { return g.TIER && g.TIER.PU ? g.TIER.PU(k) : Math.pow(30, k || 0); }
+  function CVk(g, k) { return g.TIER && g.TIER.CV ? g.TIER.CV(k) : Math.pow(50, k || 0); }
   // 막사 병종 방어 (탱크 막사 2배, 헬기 막사 1.4배)
   function DK(g, t) { return t && t.isSpecOpsBase && g.KDEF && g.vkOf ? (g.KDEF[g.vkOf(t)] || 1) : 1; }
-  var TN = ['', '특수부대', '최정예', '그림자'], BN = ['땅', '특수부대 막사', '최정예 막사', '그림자 막사'];
+  var TN = ['', '특수부대', '정예', '최정예', '그림자'], BN = ['땅', '특수부대 막사', '정예 막사', '최정예 막사', '그림자 막사'];
   function hostile(g, f, me) { return f && f !== me && f !== 'neutral' && !(g.areAllied && g.areAllied(f, me)); }
   function friend(g, f, me) { return f === me || (g.areAllied && g.areAllied(f, me)); }
   function nm(o) {
@@ -7288,7 +7351,7 @@ if (document.readyState === 'loading') {
     var now = new Set(), hits = {};
     for (var b = 0; b < U.length; b++) {
       var u = U[b]; now.add(u);
-      if (!seen.has(u)) seen.set(u, { f: u.factionId, sf: u.sf ? 1 : 0, el: Math.min(2, +u.el || 0), t: -2 });
+      if (!seen.has(u)) seen.set(u, { f: u.factionId, sf: u.sf ? 1 : 0, el: Math.min(3, +u.el || 0), t: -2 });
       var r = seen.get(u);
       if (r.t === -2 && (u.targetId >= 0 || u.targetX != null)) r.t = unitTarget(g, u);
     }
@@ -7406,7 +7469,7 @@ if (document.readyState === 'loading') {
         '<button type="button" class="inc-b" data-i="go">보기</button>';
     }
     b.classList.toggle('danger', !!showD);
-    if (html !== lastBan) { b.innerHTML = html; lastBan = html; }
+    if (html !== lastBan && !window.cbBusy(b)) { window.cbMorph(b, html); lastBan = html; }
     b.classList.remove('hidden');
   }
 
@@ -7428,7 +7491,7 @@ if (document.readyState === 'loading') {
     var th = (g.__threat || {})[tgt.id], ratio = g.sendRatio || 0.5, amt;
     if (th && th.pow > 0) {
       // 막을 만큼 (조금 넉넉하게) 병력 비율대로 나눠요. 한 곳에서 80%보다 많이는 안 빼요
-      var need = Math.max(1, (th.pow * 1.2 - th.def) / (PU(g, tierT(tgt)) * DK(g, tgt)) * Math.pow(50, tierT(tgt)));
+      var need = Math.max(1, (th.pow * 1.2 - th.def) / (PU(g, tierT(tgt)) * DK(g, tgt)) * CVk(g, tierT(tgt)));
       var sum = 0; h.forEach(function (s) { sum += s.troops; });
       amt = h.map(function (s) { return Math.min(Math.floor(s.troops * 0.8), Math.max(1, Math.ceil(need * s.troops / sum))); });
     } else {
@@ -7577,7 +7640,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.18-7';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.18-8';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -7854,6 +7917,7 @@ if (document.readyState === 'loading') {
   }
   function renderRoomList() {
     var wrap = $('mp-room-list'); if (!wrap || M.roomId) return;
+    if (window.cbDown && window.cbDown(wrap)) { clearTimeout(wrap._rt); wrap._rt = setTimeout(renderRoomList, 450); return; }
     var list = aliveRooms(), last = savedRoom();
     var cnt = $('mp-room-count'); if (cnt) cnt.textContent = list.length ? list.length + '개' : '';
     if (!list.length) {
@@ -8765,6 +8829,7 @@ if (document.readyState === 'loading') {
   function cColor(cid) { var c = (typeof COUNTRIES !== 'undefined' ? COUNTRIES : []).find(function (x) { return x.id === cid; }); return (c && c.color) || '#64748b'; }
   function fmtTime(ms) { var s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60); return m + ':' + ('0' + (s % 60)).slice(-2); }
   function renderPlayers(listEl, cntEl) {
+    if (listEl && window.cbDown && window.cbDown(listEl)) { clearTimeout(listEl._rt); listEl._rt = setTimeout(function () { renderPlayers(listEl, cntEl); }, 450); return; }
     if (!listEl) return;
     var r = M.room || {}, names = dupNames(), t = now();
     var showStats = r.status === 'playing' || r.status === 'ended';
@@ -8796,7 +8861,9 @@ if (document.readyState === 'loading') {
       if (M.isHost && pid !== M.pid) kick = '<button type="button" class="pl-team' + (p.tm ? ' on' : '') + '" data-team="' + esc(pid) + '">' + (p.tm ? '팀 ' + p.tm : '팀 없음') + '</button>' + kick;
       return '<div class="pl-row' + (pid === M.pid ? ' mine' : '') + '"><span class="pl-no">' + (i + 1) + '</span><span class="pl-bar" style="background:' + esc(p.c ? cColor(p.c) : '#475569') + '"></span><canvas width="28" height="28" data-cid="' + esc(p.c || '') + '"></canvas><div class="pl-main"><b>' + esc(names[pid]) + '</b>' + tags.join('') + '<span class="pl-sub">' + sub + '</span></div>' + (val ? '<span class="pl-val">' + val + '</span>' : '') + kick + '</div>';
     }).join('');
-    listEl.innerHTML = html || '<div class="mp-empty">' + (M.isHost ? '아직 들어온 참가자가 없어요.' : '아직 아무도 없어요.') + '</div>';
+    html = html || '<div class="mp-empty">' + (M.isHost ? '아직 들어온 참가자가 없어요.' : '아직 아무도 없어요.') + '</div>';
+    if (listEl._h === html) return; listEl._h = html;
+    listEl.innerHTML = html;
     listEl.querySelectorAll('canvas[data-cid]').forEach(function (cv) { ball(cv, cv.dataset.cid); });
     listEl.querySelectorAll('[data-team]').forEach(function (b) {
       b.addEventListener('click', function () { if (M.team) M.team.cycle(b.dataset.team); try { sfx.select(); } catch (e) {} renderPlayers(listEl, cntEl); });
@@ -8841,6 +8908,7 @@ if (document.readyState === 'loading') {
   }
   function renderSwaps(boxEl, askEl) {
     if (!boxEl) return;
+    if (window.cbDown && (window.cbDown(boxEl) || window.cbDown(askEl))) { clearTimeout(boxEl._rt); boxEl._rt = setTimeout(function () { renderSwaps(boxEl, askEl); }, 450); return; }
     var t = now(), rows = [], ids = [];
     M.swaps.forEach(function (w, sid) {
       if (w.s !== 'wait' || t - w.at > SWAP_MS) return;
@@ -9149,6 +9217,21 @@ if (document.readyState === 'loading') {
     };
 
     // 참가자 조작: 참가자 기기에서는 호스트에게 보내고, 호스트 기기에서는 그 사람 나라로 처리
+    // 특수부대 → 정예 → 최정예 → 그림자
+    function upTier(g, shadow) {
+      var t = g.territories[g.inspectedTerritoryId];
+      if (!t || t.owner !== g.playerCountryId || !t.isSpecOpsBase) return;
+      var k = g.tierOf ? g.tierOf(t) : 1 + (+t.el || 0);
+      if (shadow ? k !== 3 : !(k === 1 || k === 2)) return;
+      var N = (g.SF && g.SF.NEED_UP) || { 1: 100, 2: 100, 3: 1000 }, C = (g.SF && g.SF.STEP_CV) || [1, 50, 10, 10, 50], nm = g.TIERNAME || {};
+      if (Math.floor(t.troops) < N[k]) { g.showToast(nm[k] + '가 ' + N[k].toLocaleString() + '명 이상인 막사만 ' + nm[k + 1] + ' 막사로 바꿀 수 있어요.'); return; }
+      var q = send1({ a: shadow ? 'el3' : 'el', x: t.id }); if (!q) return;
+      t.el = k; t.troops = Math.max(1, Math.floor(t.troops / C[k + 1])); t.elT = 0; t.popScale = 1.4;
+      predBase(q, t);
+      if (!g.__quiet) g.showToast(nm[k + 1] + ' 막사가 됐어요. ' + nm[k] + ' ' + C[k + 1] + '명이 ' + nm[k + 1] + ' 1명이 돼서 ' + Math.floor(t.troops).toLocaleString() + '명이에요.');
+      try { g.spawnParticles(t.x, t.y, k + 1 === 4 ? '#f5b301' : '#0b0b0f', 20); sfx.victory(); } catch (e) {}
+      try { g.refreshTowerPanel(); } catch (e) {}
+    }
     var ACTS = {
       useMobilize: function (g) { if (g.gold < 30) return; predGold(send1({ a: 'mob' }), 30); try { sfx.capture(); } catch (e) {} },
       useShield: function (g) { if (g.gold < 35) return; predGold(send1({ a: 'sh' }), 35); try { sfx.capture(); } catch (e) {} },
@@ -9193,26 +9276,21 @@ if (document.readyState === 'loading') {
         try { sfx.capture(); } catch (e) {}
         try { g.refreshTowerPanel(); } catch (e) {}
       },
+      // 막사 바꾸기도 누르는 순간 내 화면에 먼저 보여요 (호스트 확인이 오면 맞춰요)
       convertToSpecOpsBase: function (g) {
         var t = g.territories[g.inspectedTerritoryId];
         if (!t || t.owner !== g.playerCountryId || t.isSpecOpsBase) return;
         if (t.troops < 1000) { g.showToast('병력이 1,000 이상 있는 땅만 특수부대 막사로 바꿀 수 있어요.'); return; }
-        send1({ a: 'base', x: t.id });
+        var q = send1({ a: 'base', x: t.id }); if (!q) return;
+        t.isSpecOpsBase = true; t.el = 0; t.vk = 1; t.troops = Math.floor(t.troops / 50); t.popScale = 1.35;
+        predBase(q, t);
+        if (g.selectedSources) g.selectedSources.delete(t.id);
+        if (!g.__quiet) g.showToast('특수부대 막사가 됐어요. 병사 50명이 특수부대 1명이 돼서 ' + Math.floor(t.troops) + '명이에요.');
+        try { g.spawnParticles(t.x, t.y, '#7c3aed', 20); sfx.victory(); } catch (e) {}
+        try { g.refreshTowerPanel(); } catch (e) {}
       },
-      convertToElite: function (g) {
-        var t = g.territories[g.inspectedTerritoryId];
-        if (!t || t.owner !== g.playerCountryId || !t.isSpecOpsBase || t.el) return;
-        var need = (g.SF && g.SF.NEED_EL) || 500;
-        if (t.troops < need) { g.showToast('특수부대가 ' + need + '명 이상인 막사만 최정예 막사로 바꿀 수 있어요.'); return; }
-        send1({ a: 'el', x: t.id });
-      },
-      convertToShadow: function (g) {
-        var t = g.territories[g.inspectedTerritoryId];
-        if (!t || t.owner !== g.playerCountryId || !t.isSpecOpsBase || (+t.el || 0) !== 1) return;
-        var need = (g.SF && g.SF.NEED_SH) || 1000;
-        if (t.troops < need) { g.showToast('최정예가 ' + need.toLocaleString() + '명 이상인 막사만 그림자 막사로 바꿀 수 있어요.'); return; }
-        send1({ a: 'el3', x: t.id });
-      },
+      convertToElite: function (g) { return upTier(g, false); },
+      convertToShadow: function (g) { return upTier(g, true); },
       moveCapitalHere: function (g) {
         var t = g.territories[g.inspectedTerritoryId];
         if (!t || t.owner !== g.playerCountryId) return;
@@ -9277,11 +9355,15 @@ if (document.readyState === 'loading') {
     if (ORIG.sendChain) GP.sendChain = function (src, list, n) {
       if (this.mpRole === 'client' && W.role === 'client') {
         if (W.wait || !src || !list || !list.length || src.troops < 1) return 0;
-        var ids = list.filter(function (t) { return t && t.id !== src.id; }).slice(0, 30).map(function (t) { return t.id; });
+        var self = this, ok = list.filter(function (t) { return t && t.id !== src.id && !(self.rangeRule && self.rangeRule(src, t)); });
+        var ids = ok.slice(0, 30).map(function (t) { return t.id; });
         if (!ids.length) return 0;
         src.popScale = 0.85;
-        send1({ a: 'dc', s: src.id, ds: ids, n: Math.max(0, Math.floor(+n || 0)) });
-        return 1;
+        var pl = this.chainPlan ? this.chainPlan(src, ok.slice(0, 30), n, true) : null;
+        var cq = send1({ a: 'dc', s: src.id, ds: ids, n: Math.max(0, Math.floor(+n || 0)) });
+        // 내 화면에서는 바로 출발해요
+        if (cq && pl && pl.k >= 1) predDispatch(this, cq, src, pl.tg[0], pl.k);
+        return pl ? pl.k : 1;
       }
       return ORIG.sendChain.apply(this, arguments);
     };
@@ -9555,7 +9637,7 @@ if (document.readyState === 'loading') {
     for (i = 0; i < T.length; i++) {
       var X = T[i], o0 = i * 6;
       V[o0] = oIdx(X.owner); V[o0 + 1] = Math.floor(X.troops); V[o0 + 2] = X.towerLevel | 0; V[o0 + 3] = X.maxTroops | 0;
-      V[o0 + 4] = (X.isCapital ? 1 : 0) | (X.isSpecOpsBase ? 2 : 0) | ((X.isGoldMine || X.mine) ? 4 : 0) | ((X.vk | 0) << 3) | (X.el && X.isSpecOpsBase ? 64 : 0) | (+X.el >= 2 && X.isSpecOpsBase ? 128 : 0);
+      V[o0 + 4] = (X.isCapital ? 1 : 0) | (X.isSpecOpsBase ? 2 : 0) | ((X.isGoldMine || X.mine) ? 4 : 0) | ((X.vk | 0) << 3) | (X.isSpecOpsBase ? ((Math.min(3, +X.el || 0) & 3) << 6) : 0);
       V[o0 + 5] = Math.ceil(X.specOpsTimer || 0);
     }
     sharePlan(false);
@@ -9602,7 +9684,7 @@ if (document.readyState === 'loading') {
           var u = U[b], pw = Math.round(u.power * 10);
           seen.add(u.__id);
           var prev = B.u.get(u.__id);
-          if (prev === undefined) { if (!direct && nu.length >= 2700) continue; nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed) * (u.heli ? -1 : 1), pw, u.__cp === pid ? (u.__cq | 0) : 0, u.sf ? (u.uk || 1) + 8 * Math.min(2, +u.el || 0) : 0); B.u.set(u.__id, pw); if (isRel) nuNew.push(u); }
+          if (prev === undefined) { if (!direct && nu.length >= 2700) continue; nu.push(u.__id, oIdx(u.factionId), u.x | 0, u.y | 0, u.targetX | 0, u.targetY | 0, Math.round(u.speed) * (u.heli ? -1 : 1), pw, u.__cp === pid ? (u.__cq | 0) : 0, u.sf ? (u.uk || 1) + 8 * Math.min(3, +u.el || 0) : 0); B.u.set(u.__id, pw); if (isRel) nuNew.push(u); }
           else if (prev !== pw) { up.push(u.__id, pw); B.u.set(u.__id, pw); }
         }
         var rm = [];
@@ -9676,7 +9758,7 @@ if (document.readyState === 'loading') {
           if (!s || !d || s.id === d.id || s.owner !== cid) return;
           var why = g.rangeRule ? g.rangeRule(s, d) : '';
           if (why) { g.showToast(why); return; }
-          if (g.tierOf && g.tierOf(s) >= 2 && ORIG.sendChain) { ORIG.sendChain.call(g, s, [d], Math.max(0, +m.n | 0)); return; }
+          if (g.tierOf && g.tierOf(s) >= 2 && ORIG.sendChain) { tagQ(g, m, pid, function () { ORIG.sendChain.call(g, s, [d], Math.max(0, +m.n | 0)); }); return; }
           var mn = +m.n;
           if (!isFinite(mn)) mn = 1;
           var n = Math.min(Math.floor(s.troops), Math.max(1, mn | 0));
@@ -9691,7 +9773,7 @@ if (document.readyState === 'loading') {
           if (!s || s.owner !== cid || !Array.isArray(m.ds) || !ORIG.sendChain) return;
           var lst = [];
           m.ds.slice(0, 30).forEach(function (id) { var x = T[id | 0]; if (x && x.id !== s.id && !(g.rangeRule && g.rangeRule(s, x))) lst.push(x); });
-          if (lst.length) ORIG.sendChain.call(g, s, lst, Math.max(0, +m.n | 0));
+          if (lst.length) tagQ(g, m, pid, function () { ORIG.sendChain.call(g, s, lst, Math.max(0, +m.n | 0)); });
           return;
         case 'mob': g.useMobilize(); return;
         case 'sh': g.useShield(); return;
@@ -9744,16 +9826,23 @@ if (document.readyState === 'loading') {
     return cmd.q;
   }
   // ---------- 내 조작은 누르는 순간 내 화면에 먼저 보여요 (호스트 확인이 오면 맞춰요) ----------
+  // 호스트: 참가자 명령으로 생긴 출병 줄에 명령 번호를 붙여요 (참가자 화면의 미리 보기와 이어져요)
+  function tagQ(g, m, pid, fn) {
+    var ql = g.dispatchQueues.length; fn();
+    if (g.dispatchQueues.length > ql && typeof m.q === 'number') { var dq = g.dispatchQueues[g.dispatchQueues.length - 1]; dq.__cq = m.q; dq.__cp = pid; }
+  }
+  // 참가자: 막사 바꾸기를 호스트가 확인할 때까지 내 화면에 그대로 둬요
+  function predBase(q, t) { (W.bp || (W.bp = [])).push({ q: q, tid: t.id, sb: !!t.isSpecOpsBase, el: +t.el || 0, tr: t.troops, at: now() }); }
   function predGold(q, cost) { var g = game(); if (!g || !q || !cost) return; g.gold = Math.max(0, g.gold - cost); W.gp.push({ q: q, d: cost }); try { g.updateHUD(); } catch (e) {} }
   function predDispatch(g, q, src, tgt, k) {
     src.troops = Math.max(0, src.troops - k); W.tp.push({ q: q, tid: src.id, d: -k });
     var fac = COUNTRIES.find(function (c) { return c.id === g.playerCountryId; }) || {};
-    var tier = g.tierOf ? g.tierOf(src) : (src.isSpecOpsBase ? (src.el ? 2 : 1) : 0), fr = false;
-    var cnt = fr ? (k >= 3 ? 3 : 1) : Math.min(k, 6), up = fr ? k / cnt : Math.max(1, k / 6), lvl = 1 + ((src.towerLevel || 1) - 1) * 0.08;
+    var tier = g.tierOf ? g.tierOf(src) : (src.isSpecOpsBase ? 1 + (+src.el || 0) : 0), fr = tier >= 2;
+    var cnt = fr ? 1 : Math.min(k, 6), up = fr ? k / cnt : Math.max(1, k / 6), lvl = 1 + ((src.towerLevel || 1) - 1) * 0.08;
     var sf = !!src.isSpecOpsBase, ex = tgt.x, ey = tgt.y;
     var uk = sf ? (g.vkOf ? g.vkOf(src) : 1) : 0, el = sf ? tier - 1 : 0;
     var KS = g.KSPD || { 1: 2.2, 2: 1.1, 3: 2.8, 4: 14 }, KP = g.KPOW || { 1: 1, 2: 1, 3: 0.6, 4: 1 };
-    var mul = sf ? Math.pow(30, tier) * (KP[uk] || 1) : 1;
+    var mul = sf ? (g.TIER && g.TIER.PU ? g.TIER.PU(tier) : Math.pow(30, tier)) * (KP[uk] || 1) : 1;
     W.gq.push({ q: q, left: cnt, timer: 0, sx: src.x, sy: src.y, ex: ex, ey: ey, tid: tgt.id, pw: up * lvl * 1.32 * mul, last: (fr ? up : (k - up * (cnt - 1))) * lvl * 1.32 * mul, sp: 162 * (fac.speedBonus || 1) * 1.15 * (sf ? (KS[uk] || 2.2) * (1 + 0.15 * el) : 1), uk: uk, el: el, fac: g.playerCountryId, at: now() });
   }
   function spawnGhosts(g, dt) {
@@ -9777,7 +9866,7 @@ if (document.readyState === 'loading') {
       if (u.__ghost === q && !u.__id) {
         u.__id = id; u.power = pw; u.troopCount = pw;
         if (tx != null) { u.targetX = tx; u.targetY = ty; u.angle = Math.atan2(ty - u.y, tx - u.x); }
-        if (uk) { u.sf = 1; u.el = Math.min(2, uk >> 3); u.uk = uk & 7 || 1; u.heli = u.uk >= 3 ? 1 : 0; } else { u.sf = 0; u.el = 0; u.uk = 0; u.heli = 0; }
+        if (uk) { u.sf = 1; u.el = Math.min(3, uk >> 3); u.uk = uk & 7 || 1; u.heli = u.uk >= 3 ? 1 : 0; } else { u.sf = 0; u.el = 0; u.uk = 0; u.heli = 0; }
         W.units.set(id, u); return true;
       }
     }
@@ -9798,6 +9887,7 @@ if (document.readyState === 'loading') {
     });
     W.gp = W.gp.filter(function (p) { return p.q > ak; });
     W.lp = W.lp.filter(function (p) { return p.q > ak; });
+    W.bp = (W.bp || []).filter(function (p) { return p.q > ak && now() - p.at < 8000; });
     W.gq = W.gq.filter(function (Q) { return Q.q > ak; });
     W.ackAt = now();
   }
@@ -9814,7 +9904,7 @@ if (document.readyState === 'loading') {
   function clientBegin(r) {
     var g = game(); if (!g) return;
     worldStop();
-    W.cseq = 0; W.ak = 0; W.sentAt = {}; W.rtt = 0; W.gq = []; W.tp = []; W.gp = []; W.lp = []; W.netSeen = ''; W.netT0 = 0;
+    W.cseq = 0; W.ak = 0; W.sentAt = {}; W.rtt = 0; W.gq = []; W.tp = []; W.gp = []; W.lp = []; W.bp = []; W.netSeen = ''; W.netT0 = 0;
     W.role = 'client'; W.round = r.round; W.wait = true; W.kf = false; W.inbox = []; W.ready = false; W.units = new Map(); W.waitAt = now(); W.landAsked = false; W.sentView = null; W.viewAt = 0;
     g.__mpWait = true; g.__mpFixed = false;
     g.__afterStart = function () {
@@ -9909,7 +9999,8 @@ if (document.readyState === 'loading') {
       t.troops = tr[i + 2]; t.towerLevel = tr[i + 3]; t.maxTroops = tr[i + 4];
       if (W.tp.length) { for (var pi = 0; pi < W.tp.length; pi++) if (W.tp[pi].tid === t.id) t.troops += W.tp[pi].d; if (t.troops < 0) t.troops = 0; }
       if (W.lp.length) for (var li = 0; li < W.lp.length; li++) if (W.lp[li].tid === t.id && W.lp[li].lv > t.towerLevel) t.towerLevel = W.lp[li].lv;
-      t.isCapital = !!(tr[i + 5] & 1); t.isSpecOpsBase = !!(tr[i + 5] & 2); t.mine = (tr[i + 5] & 4) && !t.isGoldMine ? 1 : 0; t.vk = (tr[i + 5] >> 3) & 7; t.el = (tr[i + 5] & 128) ? 2 : (tr[i + 5] & 64) ? 1 : 0; t.specOpsTimer = tr[i + 6];
+      t.isCapital = !!(tr[i + 5] & 1); t.isSpecOpsBase = !!(tr[i + 5] & 2); t.mine = (tr[i + 5] & 4) && !t.isGoldMine ? 1 : 0; t.vk = (tr[i + 5] >> 3) & 7; t.el = (tr[i + 5] >> 6) & 3; t.specOpsTimer = tr[i + 6];
+      if (W.bp && W.bp.length) for (var bi = 0; bi < W.bp.length; bi++) { var bp = W.bp[bi]; if (bp.tid === t.id && no === me) { t.isSpecOpsBase = bp.sb; t.el = bp.el; t.troops = bp.tr; } }
       if (no !== prevO) {
         t.owner = no;
         if (!m.k) { t.captureAnim = 1; t.popScale = 1.32; if (no === me) owned = true; if (prevO === me) lost = true; }
@@ -9926,7 +10017,7 @@ if (document.readyState === 'loading') {
       var uk = un[a + 9] | 0;
       if (un[a + 8] && adoptGhost(g, un[a + 8], un[a], un[a + 7] / 10, un[a + 4], un[a + 5], uk)) continue;
       var u = { __id: un[a], factionId: oId(un[a + 1]), targetId: -1, x: un[a + 2], y: un[a + 3], targetX: un[a + 4], targetY: un[a + 5], speed: Math.abs(un[a + 6]), power: un[a + 7] / 10 };
-      if (uk) { u.sf = 1; u.el = Math.min(2, uk >> 3); u.uk = uk & 7 || 1; u.heli = u.uk >= 3 ? 1 : 0; }
+      if (uk) { u.sf = 1; u.el = Math.min(3, uk >> 3); u.uk = uk & 7 || 1; u.heli = u.uk >= 3 ? 1 : 0; }
       u.troopCount = u.power; u.angle = Math.atan2(u.targetY - u.y, u.targetX - u.x); u.bobPhase = Math.random() * 6.28; u.fireCooldown = 1;
       if (W.units.has(u.__id)) continue;
       W.units.set(u.__id, u); g.marchingUnits.push(u);
@@ -10749,6 +10840,44 @@ if (document.readyState === 'loading') {
 <script>
 /* 컨트리볼 세계대전: 새 HUD (순위표, 상태, 키 안내) + 불러오는 화면 */
 (function () {
+
+  // 누르는 동안에는 단추를 새로 만들지 않아요. 바뀐 글자만 그 자리에서 고쳐요
+  if (!window.cbPress) {
+    window.cbPress = { el: null, up: 0 };
+    var cp = window.cbPress;
+    document.addEventListener('pointerdown', function (e) { cp.el = e.target; cp.down = true; clearTimeout(cp.up); }, true);
+    var rel = function () { cp.down = false; clearTimeout(cp.up); cp.up = setTimeout(function () { cp.el = null; }, 400); };
+    document.addEventListener('pointerup', rel, true); document.addEventListener('pointercancel', rel, true);
+    window.cbDown = function (c) { return !!(cp.down && cp.el && c && c.contains && c.contains(cp.el)); };
+    window.cbBusy = function (c) { return !!(cp.el && c && c.contains && c.contains(cp.el)); };
+    var tplM = null;
+    var same = function (a, b) {
+      if (a.childNodes.length !== b.childNodes.length) return false;
+      for (var i = 0; i < a.childNodes.length; i++) {
+        var x = a.childNodes[i], y = b.childNodes[i];
+        if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) return false;
+        if (x.nodeType === 1 && !same(x, y)) return false;
+      }
+      return true;
+    };
+    var patch = function (a, b) {
+      for (var i = 0; i < a.childNodes.length; i++) {
+        var x = a.childNodes[i], y = b.childNodes[i];
+        if (x.nodeType === 3) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+        if (x.nodeType !== 1) continue;
+        var j, at;
+        for (j = x.attributes.length - 1; j >= 0; j--) { at = x.attributes[j].name; if (!y.hasAttribute(at)) x.removeAttribute(at); }
+        for (j = 0; j < y.attributes.length; j++) { at = y.attributes[j]; if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value); }
+        if (x.tagName === 'BUTTON' && x.disabled !== y.disabled) x.disabled = y.disabled;
+        patch(x, y);
+      }
+    };
+    window.cbMorph = function (el, html) {
+      tplM = tplM || document.createElement('div');
+      tplM.innerHTML = html;
+      if (same(el, tplM)) patch(el, tplM); else el.innerHTML = html;
+    };
+  }
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function C(id) { return COUNTRIES.find(function (c) { return c.id === id; }); }
@@ -10795,11 +10924,11 @@ if (document.readyState === 'loading') {
     ['스킬', '사이드바의 스킬을 누른 뒤 지도에서 목표 누르기'],
     ['특수부대 막사', '병력 1,000인 내 땅을 눌러 막사로 바꿔요. 병사 50명이 보라색 특수부대 1명이 되고, 막사 인원 제한은 없어요. 막사를 누르고 출병, 갈 곳 한 곳을 누르면 그곳으로 빠르게 가요. 특수부대 1명은 공격할 때 일반 병사 30명 몫이고, 차지하고 남은 병력은 막사로 돌아와요. 적 수도는 3칸 안에서만 칠 수 있어요. 막사마다 병사, 탱크, 헬기, 전투기 가운데 무엇으로 갈지 언제든 고르고 바꿀 수 있어요. 특수부대가 차지한 땅은 특수부대 막사가 돼요'],
     ['병종', '병사는 기준이에요. 탱크는 느린 대신 막을 때 2배로 버티고, 헬기는 공격 3 : 방어 7로 공격은 약하고 막는 힘은 세요. 전투기는 마하 속도로 날아가요.'],
-    ['그림자 부대', '최정예가 1,000명 모인 막사에서만 그림자 막사로 바꿀 수 있어요. 최정예 50명이 그림자 1명이 되고, 그림자 1명은 최정예 30명 몫이에요. 거리 제한 없이 어디든 가고, 200초마다 1명씩 늘어요.'],
-    ['최정예 막사', '특수부대가 100명 있는 막사를 최정예 막사로 바꿀 수 있어요. 특수부대 50명이 검은 최정예 1명이 돼요. 최정예 1명은 특수부대 30명 몫(일반 병사 900명 몫)이고 더 빨라요. 최정예 막사는 40초마다 1명씩 늘어요'],
-    ['최정예 출병', '최정예와 그림자는 필요한 만큼만 출병해요. 끌어서 여러 곳을 고르면 한 부대가 가까운 곳부터 차례로 거쳐 가요. 차지한 곳은 특수부대 막사가 되고 특수부대 1명이 남아 지켜요. 끝나면 남은 부대는 막사로 돌아와요. 위쪽 메뉴의 -, +로 보낼 수를 직접 정할 수도 있어요'],
+    ['막사 단계', '특수부대(보라) 100명이면 정예 막사, 정예 100명이면 최정예 막사, 최정예 1,000명이면 그림자 막사로 바꿀 수 있어요. 특수부대 10명이 정예 1명, 정예 10명이 최정예 1명, 최정예 50명이 그림자 1명이 돼요.'],
+    ['단계별 힘', '정예 1명은 특수부대 6명 몫, 최정예 1명은 정예 6명 몫, 그림자 1명은 최정예 30명 몫이에요. 정예는 20초, 최정예는 40초, 그림자는 200초마다 1명씩 늘어요. 그림자만 거리 제한 없이 어디든 가요.'],
+    ['정예 출병', '정예, 최정예, 그림자는 필요한 만큼만 출병해요. 끌어서 여러 곳을 고르면 한 부대가 가까운 곳부터 차례로 거쳐 가요. 차지한 곳은 특수부대 막사가 되고 특수부대 1명이 남아 지켜요. 끝나면 남은 부대는 막사로 돌아와요. 위쪽 메뉴의 -, +로 보낼 수를 직접 정할 수도 있어요'],
     ['금광', '내 땅을 눌러 금광을 지으면 1초마다 금이 들어와요. 원래 있던 금광 땅도 조금씩 금을 줘요'],
-    ['병사 바꾸기', '일반 병사를 막사로 보내면 50명이 특수부대 1명, 특수부대를 최정예 막사로 보내면 50명이 최정예 1명이 돼요. 특수부대가 그 땅 병력보다 많으면 그 땅이 특수부대 막사가 돼요. 여러 막사를 고르면 위쪽 메뉴에서 전부 같은 병종으로 바꿀 수 있어요'],
+    ['병사 바꾸기', '일반 병사를 막사로 보내면 50명이 특수부대 1명, 특수부대를 정예 막사로 보내면 10명이 정예 1명이 돼요. 특수부대가 그 땅 병력보다 많으면 그 땅이 특수부대 막사가 돼요. 여러 막사를 고르면 위쪽 메뉴에서 전부 같은 병종으로 바꿀 수 있어요'],
     ['출병 거리', '다른 나라 땅은 5칸 안까지 칠 수 있고, 내 땅으로는 거리 제한 없이 보내요. 바다 건너도 돼요. 적 수도는 3칸 안에서만 칠 수 있어요'],
     ['수도 옮기기', '내 땅을 눌러 영토 창에서 "여기로 수도 옮기기"를 누르세요. 60G, 1분에 한 번이에요'],
     ['이름', '지도에서 각 나라 수도 위에 그 나라를 하는 사람 이름이 떠요'],
@@ -11015,7 +11144,7 @@ if (document.readyState === 'loading') {
         '<button type="button" class="sb-btn' + (al ? ' on' : '') + '" data-ally="' + esc(id) + '">' + (al ? '동맹 끊기' : '동맹') + '</button></div>';
     }).join('');
     if (!html) html = '<div class="sb-empty">아직 만난 나라가 없어요.</div>';
-    if (html !== SB.lastDip) { $('sb-dip').innerHTML = html; SB.lastDip = html; }
+    if (html !== SB.lastDip) { var dp = $('sb-dip'); if (window.cbBusy(dp)) return; window.cbMorph(dp, html); SB.lastDip = html; }
   }
 
   // ---------- 매 0.4초 갱신 ----------
