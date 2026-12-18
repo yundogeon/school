@@ -11129,7 +11129,7 @@ if (document.readyState === 'loading') {
       (Array.isArray(g.mpHumansC) ? g.mpHumansC : Array.from(g.mpHumansC)).forEach(function (c) { if (c !== me && R.cnt[c]) humans[c] = 1; });
       (M.players || []).forEach(function (p) { if (p && p.c) { hn[p.c] = p.n || p.name || ''; if (p.tm) tmOf[p.c] = p.tm; } });
     }
-    var hids = Object.keys(humans).sort(function (a, b) { return (R.cnt[b] || 0) - (R.cnt[a] || 0); });
+    var hids = Object.keys(humans).sort(function (a, b) { var x = C(a), y = C(b); return ((x && x.name) || a).localeCompare((y && y.name) || b, 'ko'); });
     ids = ids.filter(function (id) { return !humans[id]; });
     var human = hids.map(function (id) {
       var c = C(id) || {}, al = g.areAllied(id, me);
@@ -11138,7 +11138,10 @@ if (document.readyState === 'loading') {
         (tmOf[id] && tmOf[id] === tmOf[me] ? '' : '<button type="button" class="sb-btn" data-req="tm" data-to="' + esc(id) + '">팀 초대</button>') +
         '<button type="button" class="sb-btn" data-req="mg" data-to="' + esc(id) + '">합병 신청</button></span></div>';
     }).join('');
-    var html = (human ? '<div class="sb-dipt">같이 하는 사람</div>' + human + (ids.length ? '<div class="sb-dipt">컴퓨터 나라</div>' : '') : '') + ids.slice(0, 12).map(function (id) {
+    // 보여 주는 차례는 이름순으로 고정해요. 땅 수가 바뀔 때마다 줄이 섞이면 다른 나라 단추를 누르게 돼요
+    var nmOf = function (id) { var c = C(id); return (c && c.name) || id; };
+    var shown = ids.slice().sort(function (a, b) { return nmOf(a).localeCompare(nmOf(b), 'ko'); });
+    var html = (human ? '<div class="sb-dipt">같이 하는 사람</div>' + human + (ids.length ? '<div class="sb-dipt">컴퓨터 나라</div>' : '') : '') + shown.map(function (id) {
       var c = C(id) || {}, al = g.areAllied(id, me);
       return '<div class="sb-dip"><span class="lb-bar" style="background:' + esc(c.color || '#64748b') + '"></span><span class="lb-name">' + esc(c.name || id) + '</span><span class="lb-val">' + (R.cnt[id] || 0) + '곳</span>' +
         '<button type="button" class="sb-btn' + (al ? ' on' : '') + '" data-ally="' + esc(id) + '">' + (al ? '동맹 끊기' : '동맹') + '</button></div>';
