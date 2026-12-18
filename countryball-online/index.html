@@ -6978,7 +6978,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.18-3';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.18-4';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -7837,6 +7837,24 @@ if (document.readyState === 'loading') {
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }
   ] };
+  // 다른 와이파이(학교, 집, 휴대폰 데이터)끼리는 중계 서버가 필요해요. 80, 443 포트도 써서 학교망에서도 열리게 해요.
+  var ICE_P = null, ICE_R = null;
+  function iceCfg() {
+    if (window.__CBWW_ICE) return Promise.resolve(window.__CBWW_ICE);
+    if (ICE_P) return ICE_P;
+    ICE_P = (async function () {
+      try {
+        if (!(window.crypto && crypto.subtle)) return ICE;
+        var u = (Math.floor(Date.now() / 1000) + 86400 * 2) + ':cbww';
+        var k = await crypto.subtle.importKey('raw', new TextEncoder().encode('openrelayprojectsecret'), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+        var sg = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(u)));
+        var cr = btoa(String.fromCharCode.apply(null, sg)), H = 'staticauth.openrelay.metered.ca';
+        return ICE_R = { iceCandidatePoolSize: 2, iceServers: ICE.iceServers.concat([{ urls: ['turn:' + H + ':80', 'turn:' + H + ':443?transport=tcp', 'turns:' + H + ':443?transport=tcp'], username: u, credential: cr }]) };
+      } catch (e) { return ICE; }
+    })();
+    return ICE_P;
+  }
+  iceCfg();
   var NETSTAT = { fs: '', last: '' };
   function netStat(k, v) { NETSTAT[k] = v; NETSTAT.last = v; var el = $('mp-net-status'); if (el) { el.textContent = v; var d = el.previousElementSibling; if (d) d.style.background = /정상|바로/.test(v) ? '#30d158' : '#ff9f0a'; } }
   window.__cbwwNetStat = NETSTAT;
@@ -7866,7 +7884,7 @@ if (document.readyState === 'loading') {
         }).catch(function (e) { netStat('fs', '연결 서버에 닿지 못했어요 (' + ((e && (e.code || e.message)) || '오류') + ')'); throw e; });
       },
       open: function (id) {
-        return loadFB().then(function (X) {
+        return Promise.all([loadFB(), iceCfg()]).then(function (A) { return A[0]; }).then(function (X) {
           var F = X.F, db = X.db, me = id || ('g' + rid(14)), tok = rid(10), conns = {}, connCb = null, seen = {}, dead = false, beat = null, unsub = null;
           var lastAt = 0, t0 = now(), myRef = F.doc(db, FS_COL, me), inbox = F.collection(db, FS_COL, me, 'in');
           function post(dst, k, c, d) {
@@ -7875,15 +7893,16 @@ if (document.readyState === 'loading') {
             return F.addDoc(F.collection(db, FS_COL, dst, 'in'), { s: me, k: k, c: c, d: d === undefined ? '' : JSON.stringify(d), at: lastAt })
               .catch(function (e) { netStat('fs', '메시지를 보내지 못했어요 (' + ((e && e.code) || '오류') + ')'); });
           }
-          function gather(pc) {
+          // 처음 연결은 짧게 모으고, 늦게 나온 후보는 따로(조금씩) 보내요
+          function gather(pc, ms) {
             return new Promise(function (r) {
               if (pc.iceGatheringState === 'complete') { r(); return; }
-              var t = setTimeout(r, 4000);
+              var t = setTimeout(r, ms || 1500);
               pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } });
             });
           }
           function mkConn(dst, key) {
-            var onD = null, onC = null, closed = false, q = [], dc = null, pc = null, lastH = 0, sSeq = 0, rSeq = -1, lazy = {}, lazyT = {}, lastSent = {};
+            var pend = [], onD = null, onC = null, closed = false, q = [], dc = null, pc = null, lastH = 0, sSeq = 0, rSeq = -1, lazy = {}, lazyT = {}, lastSent = {};
             var C = {
               peer: dst, key: key, lastAt: now(), _acc: null,
               get closed() { return closed; },
@@ -7919,8 +7938,9 @@ if (document.readyState === 'loading') {
             C._in = function (o) {
               C.lastAt = now();
               if (!o || typeof o !== 'object') return;
+              if (o.t === '_ic') { if (o.c) { pend.push(o.c); C._flush(); } return; }
               if (o.t === '_ro') { reAnswer(o.sdp); return; }
-              if (o.t === '_ra') { if (pc && o.sdp && pc.signalingState === 'have-local-offer') pc.setRemoteDescription(o.sdp).catch(function () {}); return; }
+              if (o.t === '_ra') { if (pc && o.sdp && pc.signalingState === 'have-local-offer') pc.setRemoteDescription(o.sdp).then(C._flush, function () {}); return; }
               if (o.t === 'S' && typeof o.q === 'number') { if (o.q <= rSeq) return; rSeq = o.q; }
               if (onD) onD(o); else q.push(o);
             };
@@ -7930,7 +7950,23 @@ if (document.readyState === 'loading') {
               ch.onmessage = function (ev) { var o = null; try { o = JSON.parse(ev.data); } catch (e) {} if (o) C._in(o); };
               ch.onopen = function () { netStat('rtc', '기기끼리 바로 연결됐어요'); };
             };
-            C._pc = function (p) { if (pc && pc !== p) { try { pc.close(); } catch (e) {} } pc = p; };
+            C._pc = function (p) {
+              if (pc && pc !== p) { try { pc.close(); } catch (e) {} }
+              pc = p; pend = [];
+              var nT = 0;
+              p.addEventListener('icecandidate', function (e) {
+                // 설명을 이미 보낸 뒤에 늦게 나온 후보만 따로 보내요 (최대 10개)
+                if (!e.candidate || !e.candidate.candidate || !p.__sent || closed || pc !== p || C.direct || nT >= 10) return;
+                nT++;
+                post(dst, 'm', key, { t: '_ic', c: { candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex } });
+              });
+            };
+            C._flush = function () {
+              if (!pc || !pc.remoteDescription || !pend.length) return;
+              var a = pend; pend = [];
+              a.forEach(function (c) { try { pc.addIceCandidate(c).catch(function () {}); } catch (e) {} });
+            };
+            C._mark = function (p) { p.__sent = true; };
             // 처음에 바로 연결이 안 됐으면 몇 번 더 시도해요 (신호만 서버로 주고받아요)
             async function reAnswer(sdp) {
               var p2 = newPc(); if (!p2 || !sdp || closed) return;
@@ -7938,8 +7974,10 @@ if (document.readyState === 'loading') {
                 C._pc(p2);
                 p2.ondatachannel = function (ev) { C._dc(ev.channel); };
                 await p2.setRemoteDescription(sdp);
+                C._flush();
                 await p2.setLocalDescription(await p2.createAnswer());
-                await gather(p2);
+                await gather(p2, 2500);
+                C._mark(p2);
                 post(dst, 'm', key, { t: '_ra', sdp: { type: p2.localDescription.type, sdp: p2.localDescription.sdp } });
               } catch (e) {}
             }
@@ -7950,8 +7988,9 @@ if (document.readyState === 'loading') {
                 C._pc(p2);
                 C._dc(p2.createDataChannel('d', { ordered: true }));
                 await p2.setLocalDescription(await p2.createOffer());
-                await gather(p2);
+                await gather(p2, 2500);
                 if (closed || C.direct) return;
+                C._mark(p2);
                 post(dst, 'm', key, { t: '_ro', sdp: { type: p2.localDescription.type, sdp: p2.localDescription.sdp } });
               } catch (e) {}
             };
@@ -7960,7 +7999,7 @@ if (document.readyState === 'loading') {
           }
           function newPc() {
             if (typeof RTCPeerConnection === 'undefined') return null;
-            try { return new RTCPeerConnection(window.__CBWW_ICE || ICE); } catch (e) { return null; }
+            try { return new RTCPeerConnection(window.__CBWW_ICE || ICE_R || ICE); } catch (e) { return null; }
           }
           function onMsg(m) {
             if (!m || !m.k) return;
@@ -7977,9 +8016,11 @@ if (document.readyState === 'loading') {
                     nc._pc(pc);
                     pc.ondatachannel = function (ev) { nc._dc(ev.channel); };
                     await pc.setRemoteDescription(d.sdp);
+                    nc._flush();
                     await pc.setLocalDescription(await pc.createAnswer());
                     await gather(pc);
                     sdp = pc.localDescription && { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+                    nc._mark(pc);
                   } catch (e) { sdp = null; }
                 }
                 await post(m.s, 'a', m.c, { sdp: sdp });
@@ -7988,7 +8029,7 @@ if (document.readyState === 'loading') {
             } else if (m.k === 'a') {
               if (C && C._acc) { var w = C._acc; C._acc = null; w(d); }
             } else if (m.k === 'm') {
-              if (C && !C._acc) C._in(d);
+              if (C && (!C._acc || (d && d.t === '_ic'))) C._in(d);
             } else if (m.k === 'x') {
               if (C) C._end();
             }
@@ -8026,7 +8067,7 @@ if (document.readyState === 'loading') {
               return new Promise(function (ok, no) {
                 var settled = false, C = null, tAll = null;
                 function fail(e) { if (settled) return; settled = true; clearTimeout(tAll); if (C) { C._acc = null; C.close(); } no(e || new Error('fail')); }
-                tAll = setTimeout(function () { fail(new Error('timeout')); }, (ms || 8000) + 4000);
+                tAll = setTimeout(function () { fail(new Error('timeout')); }, (ms || 8000) + 12000);
                 (opt && opt.peer ? Promise.resolve(null) : F.getDoc(F.doc(db, FS_COL, target))).then(async function (snap) {
                   var v = snap && snap.exists() ? snap.data() : null;
                   // 참가자 기기(도우미)는 방 문서가 없어요. 받은편지함으로 바로 신호를 보내요.
@@ -8041,12 +8082,13 @@ if (document.readyState === 'loading') {
                       await pc.setLocalDescription(await pc.createOffer());
                       await gather(pc);
                       offer = { type: pc.localDescription.type, sdp: pc.localDescription.sdp };
+                      C._mark(pc);
                     } catch (e) { offer = null; }
                   }
                   if (settled) return;
                   C._acc = function (d) {
                     if (settled) return; settled = true; clearTimeout(tAll);
-                    if (pc && d && d.sdp) { pc.setRemoteDescription(d.sdp).catch(function () {}); }
+                    if (pc && d && d.sdp) { pc.setRemoteDescription(d.sdp).then(C._flush, function () {}); }
                     [9000, 25000, 60000].forEach(function (ms) { setTimeout(function () { if (!C.closed && !C.direct) C._retry(); }, ms); });
                     ok(C);
                   };
