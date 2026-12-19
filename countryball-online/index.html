@@ -7606,6 +7606,137 @@ if (document.readyState === 'loading') {
 })();
 </script>
 <script>
+/* 컨트리볼 세계대전: 끝 땅. 세상 맨 끝 한 줄은 바다 없이 모두 이어진 땅이고, 한 나라가 끝 땅을 모두 차지하면 세상 전체가 그 나라 땅이 돼요 */
+(function () {
+  if (typeof CountryBallsGame === 'undefined') return;
+  var P = CountryBallsGame.prototype;
+  function $(id) { return document.getElementById(id); }
+  function nm(o) {
+    var c = (typeof COUNTRIES !== 'undefined' ? COUNTRIES : []).find(function (x) { return x.id === o; });
+    return c ? c.name : o;
+  }
+  // 끝 땅 목록 (땅 수가 바뀔 때만 다시 찾아요). 끝 땅이 다 있을 때만 규칙이 켜져요 (옛 저장 게임은 꺼져요)
+  P.edgeIds = function () {
+    var T = this.territories || [];
+    if (this.__edgeN === T.length && this.__edgeL) return this.__edgeL;
+    var L = [];
+    if (this.isEdgeCell) for (var i = 0; i < T.length; i++) if (this.isEdgeCell(T[i].gx, T[i].gy)) L.push(i);
+    this.__edgeN = T.length;
+    this.__edgeL = L;
+    this.__edgeOn = !!this.EDGE_TOTAL && L.length >= this.EDGE_TOTAL;
+    return L;
+  };
+  P.edgeOn = function () { this.edgeIds(); return !!this.__edgeOn; };
+  // 나라별 끝 땅 수
+  P.edgeCounts = function () {
+    var L = this.edgeIds(), T = this.territories, c = {};
+    for (var i = 0; i < L.length; i++) { var o = T[L[i]].owner; c[o] = (c[o] || 0) + 1; }
+    return c;
+  };
+  // 세상 전체를 한 나라 땅으로
+  P.takeWholeWorld = function (o) {
+    var T = this.territories, keepCap = false, i;
+    for (i = 0; i < T.length; i++) if (T[i].owner === o && T[i].isCapital) keepCap = true;
+    for (i = 0; i < T.length; i++) {
+      var t = T[i];
+      if (t.owner !== o) {
+        t.owner = o;
+        if (t.isCapital) { if (keepCap) t.isCapital = false; else keepCap = true; }
+        t.captureAnim = 1; t.troops = Math.max(1, Math.floor(t.troops || 1));
+      }
+    }
+    this.marchingUnits = this.marchingUnits.filter(function (u) { return u.factionId === o; });
+    this.dispatchQueues = this.dispatchQueues.filter(function (q) { return q.factionId === o; });
+    if (this.selectedSources) this.selectedSources.clear();
+    this.__edgeWin = o;
+    this.minimapDirty = true;
+    try { this.recomputeFogOfWar(); } catch (e) {}
+    this.showToast(nm(o) + '가 끝 땅을 모두 차지해서 세상 전체가 ' + nm(o) + ' 땅이 됐어요.');
+  };
+  // 호스트나 혼자 하기에서만 판정해요 (참가자는 호스트가 보낸 땅 주인을 그대로 봐요)
+  function judge(g) {
+    if (!g.isRunning || g.gameOver || g.mpRole === 'client' || g.__edgeWin) return;
+    if (!g.edgeOn()) return;
+    var L = g.__edgeL, T = g.territories, o = T[L[0]].owner;
+    if (o === 'neutral') return;
+    for (var i = 1; i < L.length; i++) if (T[L[i]].owner !== o) return;
+    g.takeWholeWorld(o);
+    var solo = !g.mpRole || g.mpRole === 'solo';
+    if (solo) {
+      var win = o === g.playerCountryId;
+      try { g.triggerEndGame(win); } catch (e) {}
+      var d = $('end-desc');
+      if (d) d.textContent = win ? '끝 땅을 모두 차지해서 세상 전체가 내 땅이 됐어요.' : nm(o) + '가 끝 땅을 모두 차지해서 세상 전체를 가져갔어요.';
+    }
+  }
+  var up0 = P.update;
+  P.update = function (dt) {
+    var r = up0.apply(this, arguments);
+    this.__edgeT = (this.__edgeT || 0) + (dt || 0);
+    if (this.__edgeT >= 0.5) { this.__edgeT = 0; try { judge(this); } catch (e) {} }
+    return r;
+  };
+  var sg0 = P.startMatch;
+  if (sg0) P.startMatch = function () { this.__edgeWin = null; this.__edgeN = -1; return sg0.apply(this, arguments); };
+
+  // 끝 땅은 금색 점선 테두리로 보여요
+  var dm0 = P.drawDockMarks;
+  P.drawDockMarks = function (ctx) {
+    var r = dm0 ? dm0.apply(this, arguments) : undefined;
+    try {
+      if (!this.edgeOn()) return r;
+      var L = this.__edgeL, T = this.territories, z = this.cam.zoom || 1, me = this.playerCountryId;
+      ctx.save();
+      ctx.setLineDash([14 / z, 9 / z]);
+      ctx.lineWidth = Math.max(2.5, 3.5 / z);
+      for (var i = 0; i < L.length; i++) {
+        var t = T[L[i]];
+        if (!t.poly || t.poly.length < 3 || !this.isTerritoryVisible(t.x, t.y, 460)) continue;
+        ctx.strokeStyle = t.owner === me ? 'rgba(253,224,71,0.95)' : 'rgba(245,179,1,0.7)';
+        ctx.beginPath();
+        for (var j = 0; j < t.poly.length; j++) { var p = t.poly[j]; if (j) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }
+        ctx.closePath(); ctx.stroke();
+      }
+      ctx.restore();
+    } catch (e) {}
+    return r;
+  };
+
+  // 사이드바: 끝 땅 현황
+  function card() {
+    var c = $('sb-edge');
+    if (c) return c;
+    var after = $('sb-opt') || ($('sb-cdef') && $('sb-cdef').closest('section'));
+    if (!after || !after.parentNode) return null;
+    c = document.createElement('section');
+    c.className = 'sb-card'; c.id = 'sb-edge';
+    c.innerHTML = '<div class="sb-title">끝 땅</div><div class="sb-edge-t" id="sb-edge-t"></div><div class="sb-edge-bar"><i id="sb-edge-bar"></i></div><div class="sb-edge-s" id="sb-edge-s"></div>';
+    after.parentNode.insertBefore(c, after.nextSibling);
+    return c;
+  }
+  var lastTxt = '';
+  function paint() {
+    var g = window.game;
+    if (!g || !g.isRunning || !g.territories || g.mpRole === 'host') return;
+    var on = g.edgeOn(), c = card();
+    if (!c) return;
+    c.hidden = !on;
+    if (!on) return;
+    var cnt = g.edgeCounts(), tot = g.__edgeL.length, me = g.playerCountryId, mine = cnt[me] || 0, top = '', topN = 0;
+    for (var k in cnt) if (k !== 'neutral' && k !== me && cnt[k] > topN) { topN = cnt[k]; top = k; }
+    var txt = mine + '|' + tot + '|' + top + '|' + topN;
+    if (txt === lastTxt) return; lastTxt = txt;
+    $('sb-edge-t').textContent = '내 끝 땅 ' + mine.toLocaleString() + ' / ' + tot.toLocaleString() + '곳';
+    $('sb-edge-bar').style.width = Math.min(100, mine / tot * 100).toFixed(1) + '%';
+    $('sb-edge-s').textContent = '세상 맨 끝 한 줄은 바다 없이 이어진 땅이에요. 끝 땅을 모두 차지하면 세상 전체가 내 땅이 돼요.' + (top ? ' 다른 나라 중에는 ' + nm(top) + '가 ' + topN.toLocaleString() + '곳으로 가장 많아요.' : '');
+  }
+  setInterval(function () { try { paint(); } catch (e) {} }, 1000);
+  var st = document.createElement('style');
+  st.textContent = '#sb-edge .sb-edge-t{font-weight:600;font-size:14px;margin:2px 0 6px}#sb-edge .sb-edge-bar{height:6px;border-radius:3px;background:rgba(148,163,184,.25);overflow:hidden}#sb-edge .sb-edge-bar i{display:block;height:100%;width:0;background:#f5b301;border-radius:3px}#sb-edge .sb-edge-s{font-size:12px;opacity:.75;margin-top:6px;line-height:1.45}';
+  document.head.appendChild(st);
+})();
+</script>
+<script>
 /* 컨트리볼 세계대전: 큰 세상에서 덜 끊기게 (작은 지도 캐시, 멀리서 볼 때 간단히 그리기) */
 (function () {
   if (typeof CountryBallsGame === 'undefined') return;
@@ -7724,7 +7855,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.19-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.19-2';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9219,8 +9350,18 @@ if (document.readyState === 'loading') {
       };
       WP.isLandCell = function (gx, gy, h) {
         if (this.__forceLand) return this.__forceLand.has(gx + ',' + gy);
+        // 큰 세상의 맨 끝 한 줄은 바다 없이 모두 땅이에요 (끝 땅)
+        var G = this.game;
+        if ((W.role || (G && G.__soloBig)) && onEdge(gx, gy)) return true;
         return ilc.apply(this, arguments);
       };
+      // 세상 맨 끝 칸인지 (가로 BIG*5*2칸, 세로 BIG*4*2칸의 테두리)
+      var EX0 = -BIG * CHUNK_COLS, EX1 = BIG * CHUNK_COLS - 1, EY0 = -BIG * CHUNK_ROWS, EY1 = BIG * CHUNK_ROWS - 1;
+      function onEdge(gx, gy) {
+        return ((gx === EX0 || gx === EX1) && gy >= EY0 && gy <= EY1) || ((gy === EY0 || gy === EY1) && gx >= EX0 && gx <= EX1);
+      }
+      GP.isEdgeCell = onEdge;
+      GP.EDGE_TOTAL = 2 * (EX1 - EX0 + 1) + 2 * (EY1 - EY0 - 1);
     }
 
     ORIG.update = GP.update;
@@ -11012,6 +11153,7 @@ if (document.readyState === 'loading') {
     ['막사 단계', '특수부대(보라) 100명이면 정예 막사, 정예 100명이면 최정예 막사, 최정예 1,000명이면 그림자 막사로 바꿀 수 있어요. 특수부대 10명이 정예 1명, 정예 10명이 최정예 1명, 최정예 50명이 그림자 1명이 돼요.'],
     ['단계별 힘', '정예 1명은 특수부대 6명 몫, 최정예 1명은 정예 6명 몫, 그림자 1명은 최정예 30명 몫이에요. 정예는 20초, 최정예는 40초, 그림자는 200초마다 1명씩 늘어요. 그림자만 거리 제한 없이 어디든 가요.'],
     ['정예 출병', '정예, 최정예, 그림자는 위쪽 메뉴에서 두 가지 중 골라요. 필요한 만큼: 끌어서 고른 곳을 가까운 곳부터 차례로 거쳐 가고, 차지한 곳마다 특수부대 1명을 남긴 뒤 돌아와요. 정한 수: -, +로 정한 수만 가서 간 곳에 남아요(돌아오지 않음). 여러 곳이면 나눠 가고, 차지한 땅은 특수부대 막사가 돼요'],
+    ['끝 땅', '세상 맨 끝 한 줄은 바다 없이 모두 이어진 땅이에요(금색 점선). 한 나라가 끝 땅을 모두 차지하면 세상 전체가 그 나라 땅이 돼요. 사이드바에서 내가 몇 곳을 가졌는지 볼 수 있어요'],
     ['금광', '내 땅을 눌러 금광을 지으면 1초마다 금이 들어와요. 원래 있던 금광 땅도 조금씩 금을 줘요'],
     ['병사 바꾸기', '일반 병사를 막사로 보내면 50명이 특수부대 1명, 특수부대를 정예 막사로 보내면 10명이 정예 1명이 돼요. 특수부대가 그 땅 병력보다 많으면 그 땅이 특수부대 막사가 돼요. 여러 막사를 고르면 위쪽 메뉴에서 전부 같은 병종으로 바꿀 수 있어요'],
     ['출병 거리', '다른 나라 땅은 5칸 안까지 칠 수 있고, 내 땅으로는 거리 제한 없이 보내요. 바다 건너도 돼요. 적 수도는 3칸 안에서만 칠 수 있어요'],
