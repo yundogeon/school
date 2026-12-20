@@ -2746,11 +2746,19 @@ class InfiniteWorldManager {
 
         // Link adjacent Voronoi territories cleanly
         const maxLinkDist = Math.hypot(this.cellW, this.cellH) * 1.18;
+        const TT = this.game.territories;
+        let GI = this.__gi;
+        if (!GI || GI.arr !== TT || GI.len > TT.length) { GI = this.__gi = { arr: TT, len: 0, map: new Map() }; }
+        for (let q = GI.len; q < TT.length; q++) { const k = TT[q].gx * 100003 + TT[q].gy; let l = GI.map.get(k); if (!l) GI.map.set(k, l = []); l.push(q); }
+        GI.len = TT.length;
         for (const a of newNodes) {
-            for (const b of this.game.territories) {
-                if (a.id === b.id) continue;
-                const gridAdjacent = Math.abs(a.gx - b.gx) <= 1 && Math.abs(a.gy - b.gy) <= 1;
-                if (gridAdjacent && Math.hypot(a.x - b.x, a.y - b.y) <= maxLinkDist) {
+            const cand = [];
+            for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const l = GI.map.get((a.gx + ox) * 100003 + (a.gy + oy)); if (l) for (const q of l) cand.push(q); }
+            cand.sort((x, y) => x - y);
+            for (const q of cand) {
+                const b = TT[q];
+                if (!b || a.id === b.id) continue;
+                if (Math.hypot(a.x - b.x, a.y - b.y) <= maxLinkDist) {
                     if (!a.neighbors.includes(b.id)) a.neighbors.push(b.id);
                     if (!b.neighbors.includes(a.id)) b.neighbors.push(a.id);
                 }
@@ -2977,7 +2985,17 @@ class CountryBallsGame {
                 generatedChunks: Array.from(this.worldGen.generatedChunks),
                 spawnedCountries: Array.from(this.worldGen.spawnedCountries),
                 unspawnedPool: this.worldGen.unspawnedPool.slice(),
-                territories: this.territories.map(t => ({ ...t, captureAnim: 0, hitFlash: 0, popScale: 1 }))
+                // 소수점을 줄여 저장 크기를 줄여요 (태블릿에서 저장할 때 멈칫하지 않게, 저장 공간을 넘지 않게)
+                territories: this.territories.map(t => {
+                    const o = { ...t, captureAnim: 0, hitFlash: 0, popScale: 1 };
+                    o.x = Math.round(t.x * 10) / 10; o.y = Math.round(t.y * 10) / 10;
+                    if (t.poly) o.poly = t.poly.map(p => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }));
+                    o.growthTimer = Math.round((t.growthTimer || 0) * 1000) / 1000;
+                    if (typeof t.specOpsTimer === 'number') o.specOpsTimer = Math.round(t.specOpsTimer * 100) / 100;
+                    if (typeof t.troops === 'number' && t.troops !== Math.floor(t.troops)) o.troops = Math.round(t.troops * 1000) / 1000;
+                    for (const k in o) if (k.charAt(0) === '_' && k.charAt(1) === '_') delete o[k];
+                    return o;
+                })
             };
             localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
         } catch (err) {
@@ -3902,8 +3920,13 @@ class CountryBallsGame {
             const rect = this.canvas.getBoundingClientRect();
             const sx = e.clientX - rect.left;
             const sy = e.clientY - rect.top;
-            const factor = e.deltaY < 0 ? 1.13 : 0.88;
-            this.zoomBy(factor, sx, sy);
+            let factor;
+            const pad = e.deltaMode === 0 && (e.ctrlKey || Math.abs(e.deltaY) < 50 || Math.abs(e.deltaX) > 0);
+            if (e.ctrlKey) factor = Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.012);
+            else if (pad) factor = Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) * 0.004);
+            else factor = e.deltaY < 0 ? 1.13 : 0.88;
+            if (pad && !e.ctrlKey && Math.abs(e.deltaX) > 0.5 && this.isRunning) { this.cam.x += e.deltaX / this.cam.zoom; }
+            if (Math.abs(factor - 1) > 0.0005) this.zoomBy(factor, sx, sy);
         }, { passive: false });
 
         const getScreenPos = (e) => {
@@ -4665,11 +4688,12 @@ class CountryBallsGame {
             if (t.owner !== 'neutral') {
                 const faction = cById(t.owner);
                 const levelMult = 1 + (t.towerLevel - 1) * 0.22;
-                const playerGrowthMult = this.isHuman(t.owner) ? 1.35 : 1.0;
+                const hum = this.isHuman(t.owner);
+                const playerGrowthMult = hum ? 1.35 : 1.0;
 
                 // Dynamic AI Scaling: Keep AI nations strong and comparable to the player's empire size!
                 let aiScaleMult = 1.0;
-                if (!this.isHuman(t.owner)) {
+                if (!hum) {
                     const diffMult = this.diffLevel === 'easy' ? 0.9 : (this.diffLevel === 'hard' ? 1.65 : 1.35);
                     aiScaleMult = diffMult * (this._aiCatchupMult || 1.0);
                 }
@@ -4708,7 +4732,7 @@ class CountryBallsGame {
         const unitBuckets = new Map();
         for (let i = 0; i < this.marchingUnits.length; i++) {
             const u = this.marchingUnits[i];
-            const key = `${Math.floor(u.x / 48)},${Math.floor(u.y / 48)}`;
+            const key = (Math.floor(u.x / 48) + 65536) * 131072 + (Math.floor(u.y / 48) + 65536);
             let list = unitBuckets.get(key);
             if (!list) {
                 list = [];
@@ -4740,7 +4764,7 @@ class CountryBallsGame {
             let destroyed = false;
             for (let dxB = -1; dxB <= 1 && !destroyed; dxB++) {
                 for (let dyB = -1; dyB <= 1 && !destroyed; dyB++) {
-                    const list = unitBuckets.get(`${bx + dxB},${by + dyB}`);
+                    const list = unitBuckets.get((bx + dxB + 65536) * 131072 + (by + dyB + 65536));
                     if (!list) continue;
                     for (const j of list) {
                         if (j >= i) continue;
@@ -4822,7 +4846,8 @@ class CountryBallsGame {
             this.updateHUD();
             this.hudTimer = 0.25;
         }
-        this.checkEndCondition();
+        this.__endT = (this.__endT || 0) - dt;
+        if (this.__endT <= 0) { this.__endT = 0.25; this.checkEndCondition(); }
     }
 
     isTerritoryVisible(x, y, margin = 260) {
@@ -7843,6 +7868,59 @@ if (document.readyState === 'loading') {
     if (al.length) { path(al); ctx.lineWidth = 3 / z; ctx.strokeStyle = 'rgba(192,132,252,0.9)'; ctx.stroke(); }
   };
 
+  // ---------- 속도 재기: 주소 끝에 ?perf=1을 붙이면 화면 왼쪽 아래에 프레임 시간이 보여요 ----------
+  (function () {
+    var on = /[?&]perf=1/.test(location.search);
+    if (!on) return;
+    var acc = { up: 0, rd: 0, mm: 0, fr: 0, n: 0, long: 0, worst: 0 }, last = 0, box = null, t0 = performance.now();
+    function wrap(name, key) {
+      var o = P[name]; if (!o) return;
+      P[name] = function () { var a = performance.now(); try { return o.apply(this, arguments); } finally { acc[key] += performance.now() - a; } };
+    }
+    wrap('update', 'up'); wrap('render', 'rd'); wrap('renderMinimap', 'mm');
+    var lp = P.loop;
+    P.loop = function (ts) {
+      if (last) { var d = ts - last; acc.fr += d; acc.n++; if (d > 34) acc.long++; if (d > acc.worst) acc.worst = d; }
+      last = ts;
+      var now = performance.now();
+      if (now - t0 >= 2000 && acc.n) {
+        if (!box) { box = document.createElement('div'); box.id = 'cb-perf'; box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:rgba(15,23,42,.85);color:#e2e8f0;font:12px/1.4 ui-monospace,monospace;padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre'; document.body.appendChild(box); }
+        var n = acc.n, g = this;
+        box.textContent = 'FPS ' + (1000 / (acc.fr / n)).toFixed(0) + ' | 프레임 ' + (acc.fr / n).toFixed(1) + 'ms | 계산 ' + (acc.up / n).toFixed(2) + ' | 그리기 ' + (acc.rd / n).toFixed(2) + ' | 미니맵 ' + (acc.mm / n).toFixed(2) + ' | 긴 프레임 ' + acc.long + ' | 최악 ' + acc.worst.toFixed(0) + 'ms | 배율 ' + (g.cam ? g.cam.zoom.toFixed(3) : '-') + ' | 부대 ' + (g.marchingUnits ? g.marchingUnits.length : 0);
+        acc = { up: 0, rd: 0, mm: 0, fr: 0, n: 0, long: 0, worst: 0 }; t0 = now;
+      }
+      return lp.apply(this, arguments);
+    };
+  })();
+
+  // ---------- 느린 기기에서는 화면 해상도를 저절로 한 단계씩 낮춰요 (2 → 1.5 → 1.25 → 1) ----------
+  (function () {
+    var lp = P.loop, last = 0, sum = 0, n = 0, t0 = 0, since = 0;
+    var STEPS = [2, 1.5, 1.25, 1];
+    P.loop = function (ts) {
+      try {
+        var d = last ? ts - last : 0; last = ts;
+        if (this.isRunning && !this.gameOver && d > 0 && d < 250 && document.visibilityState !== 'hidden') {
+          if (!since) since = ts;
+          if (ts - since > 5000) {   // 시작하고 5초 동안은 재지 않아요 (지도 만들 때)
+            sum += d; n++;
+            if (!t0) t0 = ts;
+            if (ts - t0 >= 2500) {
+              var avg = sum / n, dpr = window.devicePixelRatio || 1, cap = Math.min(dpr, window.__cbDprCap || 2);
+              if (avg > 25 && cap > 1) {
+                var nx = 1; for (var i = 0; i < STEPS.length; i++) if (STEPS[i] < cap - 0.01) { nx = STEPS[i]; break; }
+                window.__cbDprCap = nx; window.__cbDprAuto = (window.__cbDprAuto || 0) + 1;
+                try { this.resize(); } catch (e) {}
+              }
+              sum = 0; n = 0; t0 = ts;
+            }
+          }
+        } else if (!this.isRunning) { since = 0; sum = 0; n = 0; t0 = 0; }
+      } catch (e) {}
+      return lp.apply(this, arguments);
+    };
+  })();
+
   // ---------- 태블릿에서는 화면 해상도를 조금 낮춰 빠르게 ----------
   if (window.__cbDprCap === undefined) {
     var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 1);
@@ -7855,7 +7933,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.19-2';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.20-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9835,7 +9913,7 @@ if (document.readyState === 'loading') {
   function kickSend(pid) {
     W.kick[pid] = true;
     if (W.kickT) return;
-    W.kickT = setTimeout(function () { W.kickT = null; worldTick(); }, 45);
+    W.kickT = setTimeout(function () { W.kickT = null; worldTick(); }, 20);
   }
   function worldTick() {
     var g = game(), h = H();
@@ -11393,6 +11471,8 @@ if (document.readyState === 'loading') {
   function rowHtml(no, color, name, val, me, out, dot) {
     return '<div class="lb-row' + (me ? ' me' : '') + (out ? ' out' : '') + '"><span class="lb-no">' + no + '</span><span class="lb-bar" style="background:' + esc(color) + '"></span><span class="lb-name">' + esc(name) + '</span><span class="lb-val">' + esc(val) + '</span>' + (dot || '') + '</div>';
   }
+  var TX = {};
+  function setT(id, v) { if (TX[id] === v) return; var el = $(id); if (!el) return; el.textContent = v; TX[id] = v; }
   function tick() {
     var g = window.game;
     if (!g || !SB.built) return;
@@ -11423,11 +11503,11 @@ if (document.readyState === 'loading') {
         var i = arr.indexOf(e) + 1, c = C(e.c);
         return rowHtml(i, c ? c.color : '#64748b', e.n + (c ? ' · ' + c.name : ''), e.win ? '제패' : e.out ? '탈락' : e.pct + '%', e.pid === M.pid, e.out);
       }).join('');
-      $('lb-title').textContent = '방 순위';
-      $('lb-sub').textContent = of + '명';
-      $('sb-room').textContent = r.name || '';
-      $('st-rival-l').textContent = '같은 방 참가자';
-      $('st-rivals').textContent = String(Math.max(0, of - 1));
+      setT('lb-title', '방 순위');
+      setT('lb-sub', of + '명');
+      setT('sb-room', r.name || '');
+      setT('st-rival-l', '같은 방 참가자');
+      setT('st-rivals', String(Math.max(0, of - 1)));
     } else {
       var list = R.list; of = list.length;
       list.forEach(function (e, i) { if (e.id === me) rank = i + 1; });
@@ -11438,22 +11518,22 @@ if (document.readyState === 'loading') {
         var ally = e.id !== me && g.areAllied && g.areAllied(e.id, me);
         return rowHtml(i, c.color || '#64748b', c.name || e.id, e.n + '곳', e.id === me, false, ally ? '<span class="lb-dot" title="동맹">동맹</span>' : '');
       }).join('');
-      $('lb-title').textContent = '국가 순위';
-      $('lb-sub').textContent = '영토 수';
-      $('sb-room').textContent = '';
-      $('st-rival-l').textContent = '남은 경쟁국';
-      $('st-rivals').textContent = String(Math.max(0, of - (R.cnt[me] ? 1 : 0)));
+      setT('lb-title', '국가 순위');
+      setT('lb-sub', '영토 수');
+      setT('sb-room', '');
+      setT('st-rival-l', '남은 경쟁국');
+      setT('st-rivals', String(Math.max(0, of - (R.cnt[me] ? 1 : 0))));
     }
-    if (rows !== lastKey) { $('lb-rows').innerHTML = rows; lastKey = rows; }
+    if (rows !== lastKey) { var lr = $('lb-rows'); if (window.cbMorph) window.cbMorph(lr, rows); else lr.innerHTML = rows; lastKey = rows; }
     var allies = 0; R.list.forEach(function (e) { if (e.id !== me && g.areAllied && g.areAllied(e.id, me)) allies++; });
-    $('st-rank').textContent = rank ? rank + '위' : '-';
-    $('st-of').textContent = of ? '/' + of : '';
-    $('st-time').textContent = fmt(elapsed);
-    $('st-land').textContent = myN + '곳 · ' + Math.round(myN / tot * 100) + '%';
-    $('st-troops').textContent = num(myTr);
-    $('st-gold').textContent = num(g.gold || 0) + 'G';
-    $('st-allies').textContent = allies + '곳';
-    $('sb-gold2').textContent = '자금 ' + num(g.gold || 0) + 'G';
+    setT('st-rank', rank ? rank + '위' : '-');
+    setT('st-of', of ? '/' + of : '');
+    setT('st-time', fmt(elapsed));
+    setT('st-land', myN + '곳 · ' + Math.round(myN / tot * 100) + '%');
+    setT('st-troops', num(myTr));
+    setT('st-gold', num(g.gold || 0) + 'G');
+    setT('st-allies', allies + '곳');
+    setT('sb-gold2', '자금 ' + num(g.gold || 0) + 'G');
     syncRatio();
     renderFeed();
     renderDip(g, R);
