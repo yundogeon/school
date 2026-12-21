@@ -8108,7 +8108,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-9';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-10';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9150,12 +9150,32 @@ if (document.readyState === 'loading') {
     rtP.catch(function () { rtP = null; });
     return rtP;
   }
+  // 큰 메시지는 압축해서 보내요 (빠른 연결 서버의 무료 전송량 아끼기, 보통 3분의 1 크기)
+  var ZOK = typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof TextEncoder !== 'undefined';
+  async function pipeAll(T, bytes) {
+    var wr = T.writable.getWriter(); wr.write(bytes); wr.close();
+    var rd = T.readable.getReader(), parts = [], n = 0;
+    for (;;) { var r = await rd.read(); if (r.done) break; parts.push(r.value); n += r.value.length; }
+    var out = new Uint8Array(n), o = 0; parts.forEach(function (p) { out.set(p, o); o += p.length; });
+    return out;
+  }
+  async function zipS(str) {
+    var b = await pipeAll(new CompressionStream('deflate-raw'), new TextEncoder().encode(str)), s2 = '';
+    for (var i = 0; i < b.length; i += 8192) s2 += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+    return 'z:' + btoa(s2);
+  }
+  async function unzipS(z) {
+    var bin = atob(z.slice(2)), b = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(await pipeAll(new DecompressionStream('deflate-raw'), b));
+  }
+  window.__cbwwZip = { zip: zipS, unzip: unzipS, ok: ZOK };
   // 실시간 데이터베이스 SDK 를 백엔드 모양으로 감싸요. 시험에서는 window.__CBWW_RTB 로 가짜를 넣어요.
   function rtSdk(D, db, off) {
     var pre = 'cbo/';
     function rf(p) { return D.ref(db, pre + p); }
     function tnow() { return Date.now() + off.v; }
-    var disc = {};
+    var disc = {}, sq = {};
     return {
       kind: 'rt', now: tnow,
       ready: function () { return Promise.resolve(); },
@@ -9171,11 +9191,23 @@ if (document.readyState === 'loading') {
         await Promise.all(jobs);
         return n;
       },
-      send: function (dst, m) { return D.push(rf('in/' + dst), JSON.parse(JSON.stringify(m))); },
+      // 압축은 시간이 걸려서, 같은 상대에게 보내는 메시지는 보낸 순서대로 줄을 세워요 (서버 답은 기다리지 않아요)
+      send: function (dst, m) {
+        m = JSON.parse(JSON.stringify(m));
+        var w = (sq[dst] || Promise.resolve()).then(function () {
+          return ZOK && m.d && m.d.length > 1500 ? zipS(m.d).then(function (z) { m.d = z; }, function () {}) : null;
+        }).then(function () { return { r: D.push(rf('in/' + dst), m) }; });
+        sq[dst] = w.catch(function () {});
+        return w.then(function (x) { return x.r; });
+      },
       listen: function (me, cb, err) {
-        var r = rf('in/' + me);
+        var r = rf('in/' + me), chain = Promise.resolve();
         try { D.onDisconnect(r).remove(); } catch (e) {}
-        return D.onChildAdded(r, function (sn) { var v = sn.val(); D.remove(sn.ref).catch(function () {}); cb([v]); }, err);
+        return D.onChildAdded(r, function (sn) {
+          var v = sn.val(); D.remove(sn.ref).catch(function () {});
+          // 압축을 푸는 동안에도 보낸 순서를 지켜요
+          chain = chain.then(function () { return v && typeof v.d === 'string' && v.d.slice(0, 2) === 'z:' ? unzipS(v.d).then(function (t) { v.d = t; }, function () { v.d = ''; }) : null; }).then(function () { cb([v]); });
+        }, err);
       },
       purge: function (me) { return D.remove(rf('in/' + me)).catch(function () {}); },
       setRoom: function (id, v) {
@@ -10515,7 +10547,7 @@ if (document.readyState === 'loading') {
       if (!B && !cheap) { if (!c.__seenAt) c.__seenAt = t; if (t - c.__seenAt < 3000) return; }
       if (B) {
         // 빠른 연결 서버(rt)를 거치면 0.3초마다, Firestore 를 거치면 드물게 보내요
-        var gap = direct ? DG : cheap ? Math.max(DG, 300) : FG;
+        var gap = direct ? DG : cheap ? Math.max(DG, 700) : FG;
         if (W.kick[pid]) gap = direct ? 40 : cheap ? 60 : 900;
         if (t - B.at < gap) return;
       }
@@ -10558,7 +10590,7 @@ if (document.readyState === 'loading') {
         if (up.length) msg.up = up;
         if (rm.length) msg.ud = rm;
         B.n++;
-        if ((B.n % 8 === 0 || (!direct && (!cheap || B.n % 3 === 0))) && U.length) { var ux = []; for (var e = 0; e < U.length && e < 600; e++) ux.push(U[e].__id, U[e].x | 0, U[e].y | 0); msg.ux = ux; }
+        if ((B.n % 8 === 0 || (!direct && !cheap)) && U.length) { var ux = []; for (var e = 0; e < U.length && e < 600; e++) ux.push(U[e].__id, U[e].x | 0, U[e].y | 0); msg.ux = ux; }
       }
       if (B.al !== alKey) { msg.al = al; B.al = alKey; }
       if (B.dk !== dkKey) { msg.dk = dk; B.dk = dkKey; }
