@@ -3117,7 +3117,7 @@ class CountryBallsGame {
         if (this.alliances.has(key)) {
             this.alliances.delete(key);
             sfx.hit();
-            this.showToast(`${other ? other.name : otherId}와(과) 동맹이 파기되었습니다!`);
+            this.showToast(`${other ? other.name : otherId}와(과) 동맹을 끊었어요. 이제 서로 공격할 수 있어요.`);
         } else {
             if (this.gold < 40) {
                 this.showToast('동맹 체결 자금이 부족합니다! (40G 필요)');
@@ -7754,7 +7754,13 @@ if (document.readyState === 'loading') {
     return r;
   };
   var sg0 = P.startMatch;
-  if (sg0) P.startMatch = function () { this.__edgeWin = null; this.__edgeN = -1; this.__allMine = false; return sg0.apply(this, arguments); };
+  if (sg0) P.startMatch = function () {
+    this.__edgeWin = null; this.__edgeN = -1; this.__allMine = false;
+    var r = sg0.apply(this, arguments);
+    // 게임을 시작하면 내 나라 수도에서, 내 땅이 잘 보이게 시작해요 (12-21)
+    try { this.focusPlayerCapital(); if (this.cam && this.cam.zoom < 0.5) { this.cam.zoom = Math.min(this.cam.maxZoom || 3, 0.6); if (this.syncZoomUI) this.syncZoomUI(); } } catch (e) {}
+    return r;
+  };
 
   // 끝 땅은 금색 점선 테두리로 보여요
   var dm0 = P.drawDockMarks;
@@ -7985,7 +7991,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-2';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-3';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -8018,6 +8024,8 @@ if (document.readyState === 'loading') {
   function cName(cid) { var c = (window.COUNTRIES || COUNTRIES).find(function (x) { return x.id === cid; }); return c ? c.name : ''; }
   function allCountries() { return (typeof COUNTRIES !== 'undefined' ? COUNTRIES : window.COUNTRIES).filter(function (c) { return c.id !== 'neutral'; }); }
   function game() { return window.game; }
+  // 받침에 맞는 조사 (프랑스가, 미국이 / 프랑스와, 미국과)
+  function jo(w, withB, noB) { w = String(w || ''); var c = w.charCodeAt(w.length - 1); var b = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0; return w + (b ? withB : noB); }
   function toast(m) { var g = game(); if (g && g.showToast) g.showToast(m); }
   function ball(canvas, cid, mood) {
     try {
@@ -10183,7 +10191,7 @@ if (document.readyState === 'loading') {
           if (g.mpHumans.has(m.o)) {
             var ak = g.allianceKey(cid, m.o);
             if (g.alliances.has(ak) && sameTeam(cid, m.o)) { tellC(cid, '같은 팀과는 동맹을 끊을 수 없어요.'); return; }
-            if (g.alliances.has(ak)) { g.alliances.delete(ak); g.showToast(cName(m.o) + '와(과) 동맹을 끊었어요.'); tellC(m.o, cName(cid) + '이(가) 동맹을 끊었어요.'); }
+            if (g.alliances.has(ak)) { g.alliances.delete(ak); g.showToast(jo(cName(m.o), '과', '와') + ' 동맹을 끊었어요.'); tellC(m.o, jo(cName(cid), '이', '가') + ' 동맹을 끊었어요. 이제 서로 공격할 수 있어요.'); }
             return;
           }
           g.toggleAllianceWith(m.o); return;
@@ -10450,7 +10458,12 @@ if (document.readyState === 'loading') {
     if (first) {
       W.wait = false; g.__mpWait = false;
       g.isRunning = true; g.gameOver = false;
-      try { g.recomputeFogOfWar(); g.focusPlayerCapital(); g.updateHUD(); } catch (e) {}
+      try {
+        g.recomputeFogOfWar(); g.focusPlayerCapital();
+        // 내 나라 수도에서, 내 땅이 잘 보이게 시작해요 (12-21)
+        if (g.cam && g.cam.zoom < 0.5) g.cam.zoom = Math.min(g.cam.maxZoom || 3, 0.6);
+        g.updateHUD();
+      } catch (e) {}
       ldOff();
       toast((M.room && M.room.name || '방') + ' 경기 시작! 모두 같은 세상이에요. 내 나라는 ' + cName(me) + '예요.');
     }
@@ -10928,7 +10941,15 @@ if (document.readyState === 'loading') {
     T.forEach(function (t) { if (t.owner === gone) { t.owner = keep; if (t.isCapital) t.isCapital = false; t.captureAnim = 1; n++; } });
     g.marchingUnits.forEach(function (u) { if (u.factionId === gone) u.factionId = keep; });
     g.dispatchQueues.forEach(function (q) { if (q.factionId === gone) q.factionId = keep; });
-    Array.from(g.alliances).forEach(function (k) { var p = k.split('|'); if (p[0] === gone || p[1] === gone) g.alliances.delete(k); });
+    Array.from(g.alliances).forEach(function (k) {
+      var p = k.split('|');
+      if (p[0] === gone || p[1] === gone) {
+        g.alliances.delete(k);
+        // 합병으로 동맹이 끝나면 상대에게 알려요 (12-21)
+        var other = p[0] === gone ? p[1] : p[0];
+        if (other !== keep) tellC(other, jo(cName(gone), '이', '가') + ' ' + cName(keep) + '에 합병돼서 ' + jo(cName(gone), '과', '와') + '의 동맹이 끝났어요.');
+      }
+    });
     var hs = g.mpHS;
     if (hs[keep] && hs[gone]) {
       var add = CTX === gone ? g.gold : (hs[gone].gold || 0);
