@@ -7288,6 +7288,9 @@ if (document.readyState === 'loading') {
   P.landAlertCheck = function () {
     var g = this;
     if (!g.isRunning || g.gameOver || !g.territories || !g.territories.length || g.mpRole === 'host') { prev = null; return; }
+    // 같이 하기에서 호스트 세상을 받기 전과 받은 직후 3초는 재지 않아요 (시작할 때 잘못 뜨는 경고 막기, 12-21)
+    if (g.__mpWait) { prev = null; g.__alertFrom = Date.now() + 3000; return; }
+    if (g.__alertFrom && Date.now() < g.__alertFrom) { prev = null; return; }
     var me = g.playerCountryId, T = g.territories;
     if (!me || me !== prevMe || !prev || prev.length !== T.length) {
       prevMe = me; prev = new Array(T.length);
@@ -8016,7 +8019,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-3';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-4';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
