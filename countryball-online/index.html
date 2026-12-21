@@ -1634,6 +1634,14 @@
 .cb-orders.ord-mini:not(.in-side) { width: auto; max-width: calc(100% - 24px); padding: 6px 8px 6px 14px; border-radius: 999px; }
 .cb-orders.ord-mini .ord-head { margin-bottom: 0; align-items: center; }
 .cb-orders.ord-mini .ord-head b { font-size: 14px; }
+
+.pl-tag.role { background: #eef2ff; color: #3730a3; }
+#sb-role .sb-role { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(15,23,42,0.06); }
+#sb-role .sb-role:first-child { border-top: 0; }
+#sb-role .sb-role span { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+#sb-role .sb-role b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sb-role .sb-role em { font-style: normal; font-size: 11px; opacity: .65; }
+#sb-role .sb-role-in { flex: 0 0 46%; min-width: 0; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(100,116,139,0.45); background: rgba(255,255,255,0.9); color: #0f172a; touch-action: manipulation; }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
@@ -8088,7 +8096,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-5';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-6';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -8451,7 +8459,7 @@ if (document.readyState === 'loading') {
   function snapshot() {
     var h = H();
     var players = [];
-    h.players.forEach(function (p, pid) { players.push([pid, { n: p.n, c: p.c, t: p.t, g: p.g, on: p.on, tm: p.tm || 0 }]); });
+    h.players.forEach(function (p, pid) { players.push([pid, { n: p.n, c: p.c, t: p.t, g: p.g, on: p.on, tm: p.tm || 0, r: p.r || '' }]); });
     var swaps = [];
     h.swaps.forEach(function (w, sid) { swaps.push([sid, w]); });
     return JSON.parse(JSON.stringify({ room: h.room, players: players, swaps: swaps }));
@@ -9350,6 +9358,7 @@ if (document.readyState === 'loading') {
       var pid = e[0], p = e[1], tags = [];
       if (pid === M.pid) tags.push('<span class="pl-tag me">나</span>');
       if (p.tm) tags.push('<span class="pl-tag tm tm' + p.tm + '">팀 ' + p.tm + '</span>');
+      if (p.r) tags.push('<span class="pl-tag role">' + esc(p.r) + '</span>');
       var sub = p.c ? esc(cName(p.c)) : '<span class="muted">나라 고르는 중</span>';
       var val = '';
       if (showStats) {
@@ -10361,6 +10370,7 @@ if (document.readyState === 'loading') {
         case 'dev': if (g.devApply && typeof m.k === 'string') g.devApply(m.k, m.x); return;
         case 'cdef': if (g.mpHS[cid]) { g.mpHS[cid].cdef = !!m.on; g.showToast(m.on ? '수도 자동 방어를 켰어요.' : '수도 자동 방어를 껐어요.'); } return;
         case 'req': dipAsk(pid, cid, m); return;
+        case 'role': roleSet(pid, m); return;
         case 'rqa': dipAnswer(pid, cid, m); return;
         case 'dock':
           s = T[m.f]; t = T[m.h];
@@ -11304,6 +11314,46 @@ if (document.readyState === 'loading') {
   }
   if (GP) GP.onNationMenu = function (cid) { return nationCard(cid, true); };
   if (GP) GP.onForeignTap = function (t) { if (t && t.owner) nationCard(t.owner); };
+  // ---------- 팀 역할 (12-21): 같은 나라를 같이 하거나 같은 팀인 사람끼리 서로의 역할을 적어요 ----------
+  function mateOf(a, b) { return !!a && !!b && ((a.c && a.c === b.c) || (a.tm && a.tm === b.tm)); }
+  function roleSet(pid, m) {
+    var h = H(); if (!h) return;
+    var tp = typeof m.p === 'string' ? m.p : pid, T = h.players.get(tp), me = h.players.get(pid);
+    if (!T || !me || (tp !== pid && !mateOf(T, me))) return;
+    T.r = String(m.r || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    publish(true);
+  }
+  function roleCard() {
+    var g = game(), sec = $('sb-role-card');
+    var on = g && g.isRunning && M.inMatch && W.role === 'client' && M.players && M.players.get(M.pid);
+    var mates = [];
+    if (on) { var me = M.players.get(M.pid); M.players.forEach(function (p, id) { if (id === M.pid || mateOf(p, me)) mates.push([id, p]); }); }
+    if (mates.length < 2) { if (sec) sec.hidden = true; return; }
+    if (!sec) {
+      var dp = $('sb-dip'), host = dp && dp.closest('section'); if (!host) return;
+      sec = document.createElement('section'); sec.className = 'sb-card'; sec.id = 'sb-role-card';
+      sec.innerHTML = '<div class="sb-title">우리 팀 역할<span class="sb-sub">같은 나라와 같은 팀만 보여요</span></div><div id="sb-role"></div>';
+      host.parentNode.insertBefore(sec, host);
+      sec.addEventListener('change', function (e) {
+        var inp = e.target; if (!inp || !inp.dataset || !inp.dataset.rp) return;
+        var v = inp.value.replace(/[<>&"]/g, '').trim().slice(0, 12);
+        var p = M.players.get(inp.dataset.rp); if (p) p.r = v;
+        send1({ a: 'role', p: inp.dataset.rp, r: v });
+        toast(v ? '역할을 "' + v + '"(으)로 적었어요.' : '역할을 지웠어요.');
+      });
+      sec.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.blur) e.target.blur(); e.stopPropagation(); });
+    }
+    sec.hidden = false;
+    mates.sort(function (a, b) { return a[0] === M.pid ? -1 : b[0] === M.pid ? 1 : String(a[1].n || '').localeCompare(String(b[1].n || ''), 'ko'); });
+    var key = JSON.stringify(mates.map(function (e) { return [e[0], e[1].n, e[1].c, e[1].r || '']; }));
+    if (sec.__k === key || sec.contains(document.activeElement)) return;
+    sec.__k = key;
+    $('sb-role').innerHTML = mates.map(function (e) {
+      return '<label class="sb-role"><span><b>' + esc(e[1].n || '참가자') + (e[0] === M.pid ? ' (나)' : '') + '</b><em>' + esc(cName(e[1].c) || '') + '</em></span>' +
+        '<input type="text" maxlength="12" class="sb-role-in" data-rp="' + esc(e[0]) + '" value="' + esc(e[1].r || '') + '" placeholder="역할 (예: 공격 담당)" autocomplete="off"></label>';
+    }).join('');
+  }
+  setInterval(function () { try { roleCard(); } catch (e) {} }, 700);
   M.dip = { request: dipRequest, cmd: function (c) { return send1(c); } };
   function wire() {
     if (!hookGame()) { setTimeout(wire, 50); return; }
