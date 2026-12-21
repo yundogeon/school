@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>PeerJS 서버 중계 시험</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script></head>
+<body style="font-family:system-ui;margin:12px"><h1 style="font-size:18px">PeerJS 서버 중계 시험</h1><div id="r">시험 중이에요</div><pre id="log"></pre>
+<script>
+(function () {
+  var L = document.getElementById('log'), T0 = Date.now();
+  function log(m) { L.textContent += ((Date.now() - T0) / 1000).toFixed(1) + 's ' + m + '\n'; }
+  function done(t) { document.getElementById('r').textContent = t; document.title = t; }
+  var types = ['CANDIDATE', 'OFFER', 'ANSWER'], got = {}, a = new Peer({ debug: 0 }), b = new Peer({ debug: 0 }), n = 0;
+  function ready() {
+    if (++n < 2) return;
+    log('ids ' + a.id + ' / ' + b.id);
+    b.socket.on('message', function (m) { if (m && m.payload && m.payload.t) { got[m.type] = (got[m.type] || 0) + 1; log('b got ' + m.type + ' from ' + (m.src === a.id ? 'a' : m.src)); } });
+    types.forEach(function (t) { a.socket.send({ type: t, dst: b.id, payload: { t: 1, cbww: 1, k: 'm', c: 'x', d: { hello: t } } }); });
+    var big = 'x'.repeat(20000);
+    a.socket.send({ type: 'CANDIDATE', dst: b.id, payload: { t: 2, cbww: 1, k: 'm', c: 'x', d: big } });
+    setTimeout(function () { log('result ' + JSON.stringify(got)); done(got.CANDIDATE ? '중계 됨 ' + JSON.stringify(got) : '중계 안 됨'); try { a.destroy(); b.destroy(); } catch (e) {} }, 6000);
+  }
+  a.on('open', ready); b.on('open', ready);
+  a.on('error', function (e) { log('a error ' + e.type); }); b.on('error', function (e) { log('b error ' + e.type); });
+  setTimeout(function () { if (n < 2) done('PeerJS 서버에 닿지 못함'); }, 15000);
+})();
+</script></body></html>
