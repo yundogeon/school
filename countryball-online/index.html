@@ -8096,7 +8096,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-6';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-7';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9305,27 +9305,48 @@ if (document.readyState === 'loading') {
 
   // Firebase 규칙이 아직 이 칸을 막고 있으면 예전 방식(PeerJS)으로
   function autoNet() {
-    var pick = null, pP = null;
+    var pick = null, pP = null, f = fsNet();
+    // 연결 서버(Firestore)를 못 쓰면 예비 연결(PeerJS)로 바꿔요: 규칙이 막을 때, 하루 무료 사용량이 다 찼을 때, 8초 넘게 답이 없을 때 (12-21)
+    function bad(e) { return /permission|resource-exhausted|quota|exhausted|fs-timeout/i.test(String((e && (e.code || e.message)) || '')); }
+    function usePeer(e) {
+      pick = peerNet();
+      var q = /resource-exhausted|quota|exhausted/i.test(String((e && (e.code || e.message)) || ''));
+      var t = /fs-timeout/.test(String((e && e.message) || ''));
+      netStat('fs', q ? '연결 서버의 오늘 사용량이 다 찼어요. 예비 연결로 해요' : t ? '연결 서버가 답이 없어서 예비 연결로 해요' : '예비 연결 사용 중 (Firebase 규칙 추가가 필요해요)');
+      return pick;
+    }
+    function race(p, ms) { return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('fs-timeout')); }, ms); })]); }
     function choose() {
       if (pick) return Promise.resolve(pick);
       if (pP) return pP;
-      var f = fsNet();
-      pP = f.list().then(function () { pick = f; pP = null; return f; }, function (e) {
+      if (/[?&]net=peer/.test(location.search)) return Promise.resolve(usePeer({ message: 'forced' }));
+      pP = race(f.list(), 8000).then(function () { pick = f; pP = null; return f; }, function (e) {
         pP = null;
-        var perm = /permission/i.test(String((e && (e.code || e.message)) || ''));
-        if (!perm) throw e;
-        pick = peerNet();
-        netStat('fs', '예비 연결 사용 중 (Firebase 규칙 추가가 필요해요)');
-        return pick;
+        if (!bad(e)) throw e;
+        return usePeer(e);
       });
       return pP;
     }
     return {
-      list: function () { return choose().then(function (n) { if (!n.list) { var er = new Error('nolist'); er.nolist = 1; throw er; } return n.list(); }); },
-      open: function (id) { return choose().then(function (n) { return n.open(id); }); },
-      wipe: function () { return choose().then(function (n) { if (!n.wipe) throw new Error('nowipe'); return n.wipe(); }); }
+      list: function () {
+        return choose().then(function (n) {
+          if (!n.list) { var er = new Error('nolist'); er.nolist = 1; throw er; }
+          return race(n.list(), 8000).catch(function (e) { if (n === f && bad(e)) { usePeer(e); var er2 = new Error('nolist'); er2.nolist = 1; throw er2; } throw e; });
+        });
+      },
+      open: function (id) {
+        return choose().then(function (n) {
+          return race(n.open(id), n === f ? 15000 : 60000).catch(function (e) {
+            if (n === f && bad(e)) return usePeer(e).open(id);
+            throw e;
+          });
+        });
+      },
+      wipe: function () { return choose().then(function (n) { if (!n.wipe) throw new Error('nowipe'); return n.wipe(); }); },
+      mode: function () { return pick === f ? 'fs' : pick ? 'peer' : ''; }
     };
   }
+
   function showRoomScreen() {
     if (!M.roomId) return;
     hide('start-modal', true);
