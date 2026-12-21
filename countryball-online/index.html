@@ -8108,7 +8108,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-8';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-9';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -8414,19 +8414,22 @@ if (document.readyState === 'loading') {
       var ice = (R.ice && R.ice.ok && R.ice.v) || {}, host = ice.host || 0, srflx = ice.srflx || 0, relay = ice.relay || 0;
       var q = R.fsWrite && !R.fsWrite.ok && /resource|quota|exhaust|timeout/i.test(R.fsWrite.e || '');
       function row(name, okv, good, bad) { return '<div class="mp-check-row"><b>' + esc(name) + '</b><span class="' + (okv ? 'ok' : 'bad') + '">' + esc(okv ? good : bad) + '</span></div>'; }
-      var sum;
-      if (!R.peerjs.ok && !(R.fsRead.ok && R.fsWrite.ok)) sum = '이 망에서는 같이 하기 서버에 닿지 못해요. 학교 방화벽이 막고 있을 수 있어요.';
+      var sum, rtOk = R.rt && R.rt.ok, rtWhy = R.rt && R.rt.why;
+      var rtBad = rtWhy === 'norules' ? '아직 규칙이 없어요' : rtWhy === 'none' ? '아직 안 만들어졌어요' : '이 망에서 막힘';
+      if (rtOk) sum = '빠른 연결 서버가 돼요. 바로 연결이 막혀도 서버를 거쳐 빠르게 같이 할 수 있고, 하루 사용량 걱정이 없어요.';
+      else if (!R.peerjs.ok && !(R.fsRead.ok && R.fsWrite.ok)) sum = '이 망에서는 같이 하기 서버에 닿지 못해요. 학교 방화벽이 막고 있을 수 있어요.';
       else if (!srflx && !relay) sum = '이 망은 기기끼리 바로 잇는 길(UDP)을 막고 있어요. 같은 망 안에서만 바로 연결되고, 나머지는 서버를 거쳐요.';
       else if (!relay) sum = '바로 연결은 되지만 중계 서버(TURN)는 막혀 있어요. 서로 다른 망끼리는 서버를 거쳐 느릴 수 있어요.';
       else sum = '이 망에서는 바로 연결과 중계가 모두 돼요.';
       out.innerHTML =
+        row('빠른 연결 서버', rtOk, '정상', rtBad) +
         row('방 목록 읽기', R.fsRead.ok, '정상', '안 됨') +
         row('방 목록 저장', R.fsWrite.ok, '정상', q ? '안 됨 (오늘 무료 사용량이 찼을 수 있어요)' : '안 됨') +
         row('기기끼리 연결 서버', R.peerjs.ok, '정상', '안 됨') +
         row('바로 연결 길', srflx > 0, '열려 있음', '막힘') +
         row('중계 서버', relay > 0, '열려 있음', '막힘') +
         '<div class="mp-check-sum">' + esc(sum) + '</div>' +
-        '<div class="mp-check-raw">' + esc(VER + ' · host ' + host + ' · srflx ' + srflx + ' · relay ' + relay + ' · ' + [R.fsRead, R.fsWrite, R.peerjs].map(function (x) { return x.ok ? x.ms + 'ms' : (x.e || 'x'); }).join(' / ')) + '</div>';
+        '<div class="mp-check-raw">' + esc(VER + ' · host ' + host + ' · srflx ' + srflx + ' · relay ' + relay + ' · ' + [R.rt || {}, R.fsRead, R.fsWrite, R.peerjs].map(function (x) { return x.ok ? x.ms + 'ms' : (x.e || 'x'); }).join(' / ')) + '</div>';
       window.__cbwwNetCheck = R;
     }, function () { out.textContent = '점검하지 못했어요. 다시 눌러 주세요.'; })
       .then(function () { b.disabled = false; b.textContent = '연결 점검'; });
@@ -9050,47 +9053,182 @@ if (document.readyState === 'loading') {
     }).catch(function (e) { fbP = null; throw e; });
     return fbP;
   }
-  function fsNet() {
+  // 저장소(백엔드) 두 가지: Firestore(fs)와 실시간 데이터베이스(rt). rt 는 저장 횟수 제한이 없어서 서버를 거쳐도 하루 종일 쓸 수 있어요.
+  function fsBackend() {
+    var X = null;
+    function F() { return X.F; }
     return {
+      kind: 'fs', now: now,
+      ready: function () { return loadFB().then(function (x) { X = x; return x; }); },
       list: function () {
-        return loadFB().then(function (X) {
-          var F = X.F;
-          return F.getDocs(F.query(F.collection(X.db, FS_COL), F.where('room', '==', true), F.limit(30))).then(function (qs) {
-            var out = [], t = now();
-            qs.forEach(function (d) { var v = d.data(); if (v && v.info && t - (v.at || 0) < FS_ALIVE) out.push({ id: d.id, info: v.info }); });
-            netStat('fs', '연결 서버 정상');
-            return out;
-          });
-        }).catch(function (e) { netStat('fs', '연결 서버에 닿지 못했어요 (' + ((e && (e.code || e.message)) || '오류') + ')'); throw e; });
+        var f = F();
+        return f.getDocs(f.query(f.collection(X.db, FS_COL), f.where('room', '==', true), f.limit(30))).then(function (qs) {
+          var out = []; qs.forEach(function (d) { var v = d.data(); if (v) out.push({ id: d.id, info: v.info, at: v.at || 0 }); }); return out;
+        });
       },
       probe: function () {
-        return loadFB().then(function (X) {
-          var F = X.F, col = F.collection(X.db, FS_COL, 'probe', 'in');
-          return F.addDoc(col, { s: 'probe', k: 'x', c: '', d: '', at: now() }).then(function (r) { F.deleteDoc(r).catch(function () {}); return 1; });
-        });
+        var f = F(), col = f.collection(X.db, FS_COL, 'probe', 'in');
+        fsWrites(1);
+        return f.addDoc(col, { s: 'probe', k: 'x', c: '', d: '', at: now() }).then(function (r) { f.deleteDoc(r).catch(function () {}); return 1; });
       },
+      wipe: async function () {
+        var f = F(), qs = await f.getDocs(f.query(f.collection(X.db, FS_COL), f.limit(300))), n = 0, jobs = [];
+        qs.forEach(function (d) {
+          var v = d.data() || {}; if (v.room) n++;
+          jobs.push(f.getDocs(f.query(f.collection(d.ref, 'in'), f.limit(400))).then(function (q2) {
+            var ps = []; q2.forEach(function (m) { ps.push(f.deleteDoc(m.ref).catch(function () {})); }); return Promise.all(ps);
+          }).catch(function () {}).then(function () { return f.deleteDoc(d.ref).catch(function () {}); }));
+        });
+        await Promise.all(jobs);
+        return n;
+      },
+      send: function (dst, m) { fsWrites(1); var f = F(); return f.addDoc(f.collection(X.db, FS_COL, dst, 'in'), m); },
+      listen: function (me, cb, err) {
+        var f = F(), seen = {};
+        return f.onSnapshot(f.collection(X.db, FS_COL, me, 'in'), function (qs) {
+          var got = [];
+          qs.docChanges().forEach(function (ch) {
+            if (ch.type !== 'added' || seen[ch.doc.id]) return;
+            seen[ch.doc.id] = 1; got.push(ch.doc.data());
+          });
+          cb(got);
+        }, err);
+      },
+      purge: async function (me) {
+        try {
+          var f = F(), qs = await f.getDocs(f.query(f.collection(X.db, FS_COL, me, 'in'), f.limit(400)));
+          var ps = []; qs.forEach(function (d) { ps.push(f.deleteDoc(d.ref).catch(function () {})); });
+          await Promise.all(ps);
+        } catch (e) {}
+      },
+      setRoom: function (id, v) { fsWrites(1); var f = F(); return f.setDoc(f.doc(X.db, FS_COL, id), v); },
+      getRoom: function (id) { var f = F(); return f.getDoc(f.doc(X.db, FS_COL, id)).then(function (sn) { return sn.exists() ? sn.data() : null; }); },
+      delRoom: function (id) { var f = F(); return f.deleteDoc(f.doc(X.db, FS_COL, id)); },
+      claim: function (id, tok) {
+        var f = F(), ref = f.doc(X.db, FS_COL, id);
+        return f.runTransaction(X.db, async function (tx) {
+          var sn = await tx.get(ref), v = sn.exists() ? sn.data() : null;
+          if (v && now() - (v.at || 0) < FS_ALIVE && v.o !== tok) { var er = new Error('unavailable-id'); er.type = 'unavailable-id'; throw er; }
+          tx.set(ref, { room: true, at: now(), o: tok, info: null });
+        });
+      }
+    };
+  }
+  // 실시간 데이터베이스: 처음 한 번 Firebase 콘솔에서 만들어야 해요. 없으면 그냥 Firestore 를 써요.
+  var RT_URLS = window.__CBWW_RT_URLS || [
+    'https://school-game-1ef21-default-rtdb.asia-southeast1.firebasedatabase.app',
+    'https://school-game-1ef21-default-rtdb.firebaseio.com',
+    'https://school-game-1ef21-default-rtdb.europe-west1.firebasedatabase.app'
+  ];
+  var RTS = { state: '', url: '' };   // state: ok, norules, none, blocked
+  window.__cbwwRtState = RTS;
+  var rtP = null;
+  function loadRT() {
+    if (window.__CBWW_RTB) return Promise.resolve(window.__CBWW_RTB);
+    if (rtP) return rtP;
+    rtP = (async function () {
+      var found = '', sawRules = false, sawAny = false;
+      for (var i = 0; i < RT_URLS.length && !found; i++) {
+        try {
+          var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
+          var r = await fetch(RT_URLS[i] + '/cbo/rooms.json?shallow=true', { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+          clearTimeout(tm); sawAny = true;
+          if (r.ok) found = RT_URLS[i];
+          else if (r.status === 401 || r.status === 403) sawRules = true;
+        } catch (e) {}
+      }
+      if (!found) { RTS.state = sawRules ? 'norules' : sawAny ? 'none' : 'blocked'; var er = new Error('rt-' + RTS.state); er.rt = RTS.state; throw er; }
+      var V = '11.0.2', B = 'https://www.gstatic.com/firebasejs/' + V + '/';
+      var a = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-database.js')]);
+      var app = a[0].getApps().filter(function (x) { return x.name === 'cbo'; })[0] || a[0].initializeApp(FB_CFG, 'cbo');
+      var D = a[1], db = D.getDatabase(app, found), off = { v: 0 };
+      D.onValue(D.ref(db, '.info/serverTimeOffset'), function (sn) { off.v = +sn.val() || 0; });
+      RTS.state = 'ok'; RTS.url = found;
+      return rtSdk(D, db, off);
+    })();
+    rtP.catch(function () { rtP = null; });
+    return rtP;
+  }
+  // 실시간 데이터베이스 SDK 를 백엔드 모양으로 감싸요. 시험에서는 window.__CBWW_RTB 로 가짜를 넣어요.
+  function rtSdk(D, db, off) {
+    var pre = 'cbo/';
+    function rf(p) { return D.ref(db, pre + p); }
+    function tnow() { return Date.now() + off.v; }
+    var disc = {};
+    return {
+      kind: 'rt', now: tnow,
+      ready: function () { return Promise.resolve(); },
+      list: function () {
+        return D.get(rf('rooms')).then(function (sn) { var v = sn.val() || {}, out = []; Object.keys(v).forEach(function (k) { var x = v[k] || {}; out.push({ id: k, info: x.info, at: x.at || 0 }); }); return out; });
+      },
+      probe: function () { var r = rf('probe/' + rid(8)); return D.set(r, { at: tnow() }).then(function () { D.remove(r).catch(function () {}); return 1; }); },
+      wipe: async function () {
+        var n = 0, a = await D.get(rf('rooms')), v = a.val() || {}, jobs = [];
+        Object.keys(v).forEach(function (k) { n++; jobs.push(D.remove(rf('rooms/' + k)).catch(function () {})); });
+        var b = await D.get(rf('in')), w = b.val() || {};
+        Object.keys(w).forEach(function (k) { jobs.push(D.remove(rf('in/' + k)).catch(function () {})); });
+        await Promise.all(jobs);
+        return n;
+      },
+      send: function (dst, m) { return D.push(rf('in/' + dst), JSON.parse(JSON.stringify(m))); },
+      listen: function (me, cb, err) {
+        var r = rf('in/' + me);
+        try { D.onDisconnect(r).remove(); } catch (e) {}
+        return D.onChildAdded(r, function (sn) { var v = sn.val(); D.remove(sn.ref).catch(function () {}); cb([v]); }, err);
+      },
+      purge: function (me) { return D.remove(rf('in/' + me)).catch(function () {}); },
+      setRoom: function (id, v) {
+        var r = rf('rooms/' + id);
+        // 호스트 탭이 닫히면 방이 바로 목록에서 사라져요
+        if (!disc[id]) { disc[id] = 1; try { D.onDisconnect(r).remove(); } catch (e) {} }
+        return D.set(r, JSON.parse(JSON.stringify(v)));
+      },
+      getRoom: function (id) { return D.get(rf('rooms/' + id)).then(function (sn) { return sn.val(); }); },
+      delRoom: function (id) { return D.remove(rf('rooms/' + id)); },
+      claim: function (id, tok) {
+        return D.runTransaction(rf('rooms/' + id), function (cur) {
+          if (cur && tnow() - (cur.at || 0) < FS_ALIVE && cur.o !== tok) return;
+          return { room: true, at: tnow(), o: tok, info: null };
+        }).then(function (res) { if (!res.committed) { var er = new Error('unavailable-id'); er.type = 'unavailable-id'; throw er; } });
+      }
+    };
+  }
+  function fsNet() { return storeNet([fsBackend()]); }
+  // BS: 쓸 수 있는 저장소 목록. 첫째가 주 저장소예요. 방 목록은 모두에서 모으고, 상대마다 그 사람이 쓰는 저장소로 보내요.
+  function storeNet(BS) {
+    var via = {};
+    function label() { return BS[0].kind === 'rt' ? '빠른 연결 서버 정상' : '연결 서버 정상'; }
+    return {
+      kinds: function () { return BS.map(function (b) { return b.kind; }); },
+      list: function () {
+        return Promise.all(BS.map(function (b) { return b.ready().then(function () { return b.list(); }).then(function (a) { return { b: b, a: a }; }, function (e) { return { b: b, e: e }; }); })).then(function (rs) {
+          var out = [], have = {}, t, okN = 0, err = null;
+          rs.forEach(function (r) {
+            if (r.e) { err = err || r.e; return; }
+            okN++; t = r.b.now();
+            r.a.forEach(function (x) { if (!x.info || t - (x.at || 0) >= FS_ALIVE || have[x.id]) return; have[x.id] = 1; via[x.id] = r.b; out.push({ id: x.id, info: x.info }); });
+          });
+          if (!okN) throw err || new Error('list');
+          netStat('fs', label());
+          return out;
+        }).catch(function (e) { netStat('fs', '연결 서버에 닿지 못했어요 (' + ((e && (e.code || e.message)) || '오류') + ')'); throw e; });
+      },
+      probe: function () { return BS[0].ready().then(function () { return BS[0].probe(); }); },
       // 모든 같이 하기 방과 받은 편지함을 지워요 (12-21, 사용자가 직접 누를 때만)
       wipe: function () {
-        return loadFB().then(async function (X) {
-          var F = X.F, qs = await F.getDocs(F.query(F.collection(X.db, FS_COL), F.limit(300))), n = 0, jobs = [];
-          qs.forEach(function (d) {
-            var v = d.data() || {}; if (v.room) n++;
-            jobs.push(F.getDocs(F.query(F.collection(d.ref, 'in'), F.limit(400))).then(function (q2) {
-              var ps = []; q2.forEach(function (m) { ps.push(F.deleteDoc(m.ref).catch(function () {})); }); return Promise.all(ps);
-            }).catch(function () {}).then(function () { return F.deleteDoc(d.ref).catch(function () {}); }));
-          });
-          await Promise.all(jobs);
-          return n;
-        });
+        return Promise.all(BS.map(function (b) { return b.ready().then(function () { return b.wipe(); }).catch(function () { return 0; }); })).then(function (a) { return a.reduce(function (x, y) { return x + y; }, 0); });
       },
       open: function (id) {
-        return Promise.all([loadFB(), iceCfg()]).then(function (A) { return A[0]; }).then(function (X) {
-          var F = X.F, db = X.db, me = id || ('g' + rid(14)), tok = rid(10), conns = {}, connCb = null, seen = {}, dead = false, beat = null, unsub = null;
-          var lastAt = 0, t0 = now(), myRef = F.doc(db, FS_COL, me), inbox = F.collection(db, FS_COL, me, 'in');
+        return Promise.all(BS.map(function (b) { return b.ready(); }).concat([iceCfg()])).then(function () {
+          var P0 = BS[0], me = id || ('g' + rid(14)), tok = rid(10), conns = {}, connCb = null, dead = false, beat = null, unsubs = [], peerB = {};
+          var lastAt = 0, t0 = now();
+          function bOf(dst) { return peerB[dst] || via[dst] || P0; }
           function post(dst, k, c, d) {
             if (dead) return Promise.resolve();
-            lastAt = Math.max(now(), lastAt + 1); fsWrites(1);
-            return F.addDoc(F.collection(db, FS_COL, dst, 'in'), { s: me, k: k, c: c, d: d === undefined ? '' : JSON.stringify(d), at: lastAt })
+            lastAt = Math.max(now(), lastAt + 1);
+            var b = bOf(dst);
+            return Promise.resolve().then(function () { return b.send(dst, { s: me, k: k, c: c, d: d === undefined ? '' : JSON.stringify(d), at: lastAt }); })
               .catch(function (e) { netStat('fs', '메시지를 보내지 못했어요 (' + ((e && e.code) || '오류') + ')'); });
           }
           // 처음 연결은 짧게 모으고, 늦게 나온 후보는 따로(조금씩) 보내요
@@ -9107,9 +9245,11 @@ if (document.readyState === 'loading') {
               peer: dst, key: key, lastAt: now(), _acc: null,
               get closed() { return closed; },
               get direct() { return !!(dc && dc.readyState === 'open'); },
+              // 빠른 연결 서버(rt)는 저장 횟수 제한이 없어서 아껴 보낼 필요가 없어요
+              get cheap() { return !!(dc && dc.readyState === 'open') || bOf(dst).kind === 'rt'; },
               send: function (o) {
                 if (closed || !o) return;
-                var direct = !!(dc && dc.readyState === 'open');
+                var direct = !!(dc && dc.readyState === 'open') || bOf(dst).kind === 'rt';
                 // 바로 연결이 안 될 때만 서버를 거쳐요. 이때는 횟수를 줄여요 (무료 사용량 아끼기).
                 var isVw = o.t === 'Q' && o.a === 'vw';
                 if (!direct && (isVw || (o.t === 'S' && M.room && M.room.status === 'playing') || (o.t === 'G' && !o.now && !(o.g && (o.g.out || o.g.win))))) {
@@ -9150,9 +9290,10 @@ if (document.readyState === 'loading') {
               if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(o)); return; } catch (e) {} }
               ob.push(o);
               var urgent = (o.t === 'Q' && o.a !== 'vw') || o.t === 'J' || o.t === 'JOK' || o.t === 'NO' || o.t === 'P' || o.t === 'I' || o.t === 'X';
-              var wait = (urgent ? 250 : 700) - (now() - obAt);
+              var rtq = bOf(dst).kind === 'rt';
+              var wait = (urgent ? (rtq ? 0 : 250) : (rtq ? 120 : 700)) - (now() - obAt);
               if (obT && urgent) { clearTimeout(obT); obT = null; }
-              if (!obT) obT = setTimeout(flushOut, Math.max(urgent ? 30 : 60, wait));
+              if (!obT) obT = setTimeout(flushOut, Math.max(urgent ? (rtq ? 10 : 30) : 60, wait));
             }
             C._in = function (o) {
               C.lastAt = now();
@@ -9247,8 +9388,9 @@ if (document.readyState === 'loading') {
             if (typeof RTCPeerConnection === 'undefined') return null;
             try { return new RTCPeerConnection(window.__CBWW_ICE || ICE_R || ICE); } catch (e) { return null; }
           }
-          function onMsg(m) {
+          function onMsg(m, b) {
             if (!m || !m.k) return;
+            if (m.s && b && !peerB[m.s]) peerB[m.s] = b;
             var C = conns[m.c], d = null;
             if (m.d) { try { d = JSON.parse(m.d); } catch (e) { d = null; } }
             if (m.k === 'o') {
@@ -9281,25 +9423,20 @@ if (document.readyState === 'loading') {
             }
           }
           function listen() {
-            unsub = F.onSnapshot(inbox, function (qs) {
-              // 한 번에 여러 개가 오면 보낸 순서대로 처리해요
-              var got = [];
-              qs.docChanges().forEach(function (ch) {
-                if (ch.type !== 'added' || seen[ch.doc.id]) return;
-                seen[ch.doc.id] = 1;
-                got.push(ch.doc.data());
-              });
-              got.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
-              got.forEach(function (m) { try { onMsg(m); } catch (e) {} });
-              netStat('fs', '연결 서버 정상');
-            }, function (e) { netStat('fs', '연결 서버와 끊겼어요 (' + ((e && e.code) || '오류') + ')'); });
+            BS.forEach(function (b) {
+              try {
+                unsubs.push(b.listen(me, function (got) {
+                  got.sort(function (x, y) { return (x.at || 0) - (y.at || 0); });
+                  got.forEach(function (m) { try { onMsg(m, b); } catch (e) {} });
+                  netStat('fs', label());
+                }, function (e) { netStat('fs', '연결 서버와 끊겼어요 (' + ((e && e.code) || '오류') + ')'); }));
+              } catch (e) {}
+            });
           }
-          async function purge() {
-            try {
-              var qs = await F.getDocs(F.query(inbox, F.limit(400)));
-              var ps = []; qs.forEach(function (d) { seen[d.id] = 1; ps.push(F.deleteDoc(d.ref).catch(function () {})); });
-              await Promise.all(ps);
-            } catch (e) {}
+          function purge() { return Promise.all(BS.map(function (b) { return Promise.resolve().then(function () { return b.purge(me); }).catch(function () {}); })); }
+          function roomV(inf) { return { room: true, at: 0, o: tok, info: inf }; }
+          function putRoom(inf) {
+            BS.forEach(function (b) { var v = roomV(inf); v.at = b.now(); Promise.resolve().then(function () { return b.setRoom(me, v); }).catch(function () {}); });
           }
           var W = {
             id: me,
@@ -9307,17 +9444,25 @@ if (document.readyState === 'loading') {
             setInfo: function (inf) {
               if (!id || dead) return;
               W._info = inf;
-              F.setDoc(myRef, { room: true, at: now(), o: tok, info: inf }).catch(function () {});
+              putRoom(inf);
             },
             connect: function (target, ms, opt) {
               return new Promise(function (ok, no) {
                 var settled = false, C = null, tAll = null;
                 function fail(e) { if (settled) return; settled = true; clearTimeout(tAll); if (C) { C._acc = null; C.close(); } no(e || new Error('fail')); }
                 tAll = setTimeout(function () { fail(new Error('timeout')); }, (ms || 8000) + 12000);
-                (opt && opt.peer ? Promise.resolve(null) : F.getDoc(F.doc(db, FS_COL, target))).then(async function (snap) {
-                  var v = snap && snap.exists() ? snap.data() : null;
+                // 방은 목록에서 찾은 저장소로 연결해요 (없으면 하나씩 물어봐요)
+                function findRoom() {
+                  var order = via[target] ? [via[target]].concat(BS.filter(function (b) { return b !== via[target]; })) : BS.slice();
+                  return order.reduce(function (p, b) {
+                    return p.then(function (hit) { if (hit) return hit; return b.getRoom(target).then(function (v) { return v && b.now() - (v.at || 0) <= FS_ALIVE ? { v: v, b: b } : null; }, function () { return null; }); });
+                  }, Promise.resolve(null));
+                }
+                (opt && opt.peer ? Promise.resolve(null) : findRoom()).then(async function (hit) {
+                  var v = hit && hit.v;
+                  if (hit) peerB[target] = hit.b;
                   // 참가자 기기(도우미)는 방 문서가 없어요. 받은편지함으로 바로 신호를 보내요.
-                  if (!(opt && opt.peer) && (!v || now() - (v.at || 0) > FS_ALIVE)) { var er = new Error('peer-unavailable'); er.type = 'peer-unavailable'; fail(er); return; }
+                  if (!(opt && opt.peer) && !v) { var er = new Error('peer-unavailable'); er.type = 'peer-unavailable'; fail(er); return; }
                   if (settled) return;
                   C = mkConn(target, 'k' + rid(10));
                   var pc = newPc(), offer = null;
@@ -9346,25 +9491,22 @@ if (document.readyState === 'loading') {
             destroy: function () {
               if (dead) return;
               Object.keys(conns).forEach(function (k) { conns[k].close(); });
-              dead = true; clearInterval(beat); if (unsub) try { unsub(); } catch (e) {}
-              if (id) F.deleteDoc(myRef).catch(function () {});
+              dead = true; clearInterval(beat); unsubs.forEach(function (u) { try { if (typeof u === 'function') u(); } catch (e) {} });
+              if (id) BS.forEach(function (b) { Promise.resolve().then(function () { return b.delRoom(me); }).catch(function () {}); });
               purge();
             }
           };
-          if (!id) { listen(); netStat('fs', '연결 서버 정상'); return W; }
-          // 방 자리(번호) 잡기: 살아 있는 방이 있으면 다른 번호로
-          return F.runTransaction(db, async function (tx) {
-            var s = await tx.get(myRef), v = s.exists() ? s.data() : null;
-            if (v && now() - (v.at || 0) < FS_ALIVE && v.o !== tok) { var er = new Error('unavailable-id'); er.type = 'unavailable-id'; throw er; }
-            tx.set(myRef, { room: true, at: now(), o: tok, info: null });
+          if (!id) { listen(); netStat('fs', label()); return W; }
+          // 방 자리(번호) 잡기: 주 저장소에서 잡고, 다른 저장소에서도 살아 있는 남의 방이면 다른 번호로
+          return P0.claim(me, tok).then(function () {
+            return Promise.all(BS.slice(1).map(function (b) {
+              return b.getRoom(me).then(function (v) { if (v && b.now() - (v.at || 0) < FS_ALIVE && v.o !== tok) { var er = new Error('unavailable-id'); er.type = 'unavailable-id'; throw er; } }, function (e) { if (e && e.type === 'unavailable-id') throw e; });
+            }));
           }).then(async function () {
             await purge();
             listen();
-            beat = setInterval(function () {
-              if (dead) return;
-              F.setDoc(myRef, { room: true, at: now(), o: tok, info: W._info || null }).catch(function () {});
-            }, FS_BEAT);
-            netStat('fs', '연결 서버 정상');
+            beat = setInterval(function () { if (!dead) putRoom(W._info || null); }, FS_BEAT);
+            netStat('fs', label());
             return W;
           });
         }, function (e) {
@@ -9393,25 +9535,31 @@ if (document.readyState === 'loading') {
     return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('fs-timeout')); }, ms); })]);
   }
   function autoNet() {
-    var f = fsNet(), pick = null, pP = null, why = '';
-    var force = ((location.search.match(/[?&]net=(peer|fs)/) || [])[1]) || '';
+    var fb = fsBackend(), f = storeNet([fb]), pick = null, pP = null, why = '', kind = '';
+    var force = ((location.search.match(/[?&]net=(peer|fs|rt)/) || [])[1]) || '';
     function bad(e) { return /permission|resource-exhausted|quota|exhausted|fs-timeout/i.test(errText(e)); }
     function usePeer(e) {
-      pick = peerNet(); why = errText(e);
+      pick = peerNet(); kind = 'peer'; why = errText(e);
       var q = /resource-exhausted|quota|exhausted/i.test(why), t = /fs-timeout/.test(why), forced = why === 'forced';
       netStat('fs', forced ? '예비 연결 사용 중' : q ? '연결 서버의 오늘 무료 사용량이 다 찼어요. 예비 연결로 해요' : t ? '연결 서버가 답이 없어서 예비 연결로 해요' : '연결 서버를 쓸 수 없어서 예비 연결로 해요');
       return pick;
     }
     function health() { return f.list().then(function () { return f.probe(); }); }
+    function rtTry() { return timeoutP(loadRT().then(function (rb) { return Promise.resolve(rb.ready()).then(function () { return rb; }); }), 9000); }
+    function useRt(rb, fsOk) { pick = storeNet(fsOk ? [rb, fb] : [rb]); kind = 'rt'; why = ''; netStat('fs', '빠른 연결 서버 정상'); return pick; }
     function choose() {
       if (pick) return Promise.resolve(pick);
       if (pP) return pP;
       if (force === 'peer') return Promise.resolve(usePeer({ message: 'forced' }));
+      // 빠른 연결 서버(실시간 데이터베이스)가 있으면 그걸 주로 쓰고, Firestore 방도 같이 보여요.
       // 읽기만 되고 저장이 안 되면 방 정보가 안 올라가서 다른 기기에 방이 안 보여요. 저장도 되는지 확인해요
-      pP = timeoutP(health(), 9000).then(function () { pick = f; pP = null; return f; }, function (e) {
+      pP = Promise.all([force === 'fs' ? Promise.resolve(null) : rtTry().catch(function () { return null; }), timeoutP(health(), 9000).then(function () { return true; }, function (e) { return e; })]).then(function (A) {
         pP = null;
-        if (!bad(e) || force === 'fs') throw e;
-        return usePeer(e);
+        var rb = A[0], fsOk = A[1] === true;
+        if (rb) return useRt(rb, fsOk);
+        if (fsOk) { pick = f; kind = 'fs'; return f; }
+        if (!bad(A[1]) || force === 'fs' || force === 'rt') throw A[1];
+        return usePeer(A[1]);
       });
       return pP;
     }
@@ -9424,19 +9572,29 @@ if (document.readyState === 'loading') {
       },
       open: function (id) {
         return choose().then(function (n) {
-          return timeoutP(n.open(id), n === f ? 15000 : 60000).catch(function (e) {
+          return timeoutP(n.open(id), kind === 'peer' ? 60000 : 15000).catch(function (e) {
+            if (e && e.type === 'unavailable-id') throw e;
+            if (kind === 'rt' && force !== 'rt') { pick = f; kind = 'fs'; return timeoutP(f.open(id), 15000); }
             if (n === f && bad(e) && force !== 'fs') return usePeer(e).open(id);
             throw e;
           });
         });
       },
-      // 방 목록 화면에 있는 동안 1분마다 다시 확인해요. 중간에 사용량이 다 차도 모든 기기가 같은 쪽으로 옮겨 가요
+      // 방 목록 화면에 있는 동안 1분마다 다시 확인해요. 중간에 사용량이 다 차도 모든 기기가 같은 쪽으로 옮겨 가요.
+      // 빠른 연결 서버가 새로 생기면 그쪽으로 옮겨 가요.
       recheck: function () {
-        if (pick !== f || force === 'fs') return Promise.resolve(false);
-        return timeoutP(health(), 9000).then(function () { return false; }, function (e) { if (!bad(e)) return false; usePeer(e); return true; });
+        if (force) return Promise.resolve(false);
+        if (kind === 'rt') return Promise.resolve(false);
+        return rtTry().then(function (rb) {
+          var wasFs = kind === 'fs';
+          return timeoutP(health(), 9000).then(function () { return true; }, function () { return false; }).then(function (ok) { useRt(rb, ok); return true; });
+        }, function () {
+          if (kind !== 'fs') return false;
+          return timeoutP(health(), 9000).then(function () { return false; }, function (e) { if (!bad(e)) return false; usePeer(e); return true; });
+        });
       },
-      wipe: function () { return f.wipe(); },
-      mode: function () { return { net: pick === f ? 'fs' : pick ? 'peer' : '', why: why, force: force, writes: fsWrites() }; },
+      wipe: function () { return (pick && pick.wipe ? pick : f).wipe(); },
+      mode: function () { return { net: kind, why: why, force: force, writes: fsWrites(), rt: RTS.state }; },
       check: function () { return netCheck(f, peerNet()); }
     };
   }
@@ -9447,6 +9605,7 @@ if (document.readyState === 'loading') {
     var fsRead = step('fsRead', f.list().then(function (a) { return a.length; }), 9000);
     var fsWrite = step('fsWrite', f.probe(), 9000);
     var pj = step('peerjs', pn.open(null).then(function (w) { try { w.destroy(); } catch (e) {} return 1; }), 12000);
+    var rt = step('rt', loadRT().then(function (rb) { return Promise.resolve(rb.ready()).then(function () { return rb.probe(); }); }), 12000);
     var ice = step('ice', iceCfg().then(function (cfg) {
       return new Promise(function (ok, no) {
         var pc; try { pc = new RTCPeerConnection(cfg); } catch (e) { no(e); return; }
@@ -9456,7 +9615,7 @@ if (document.readyState === 'loading') {
         setTimeout(function () { try { pc.close(); } catch (e) {} ok(types); }, 7000);
       });
     }), 10000);
-    return Promise.all([fsRead, fsWrite, pj, ice]).then(function () { return R; });
+    return Promise.all([fsRead, fsWrite, pj, ice, rt]).then(function () { if (R.rt && !R.rt.ok) R.rt.why = RTS.state; return R; });
   }
 
 
@@ -9504,7 +9663,7 @@ if (document.readyState === 'loading') {
         if (gg && r.status === 'playing' && !gg.out && p.on !== false && t - gg.at > 60000) sub += ' · <span class="warn">응답 없음</span>';
       }
       if (p.on === false) sub += ' · <span class="warn">연결 끊김</span>';
-      else if (M.isHost && pid !== M.pid && H()) { var pcn = H().pc.get(pid); if (pcn && pcn.direct === false) sub += ' · <span class="warn">서버 경유</span>'; else if (pcn && pcn.direct === true) sub += ' · 바로 연결'; }
+      else if (M.isHost && pid !== M.pid && H()) { var pcn = H().pc.get(pid); if (pcn && pcn.direct === false) sub += pcn.cheap ? ' · <span class="ok">빠른 서버 경유</span>' : ' · <span class="warn">서버 경유</span>'; else if (pcn && pcn.direct === true) sub += ' · 바로 연결'; }
       var kick = (M.isHost && pid !== M.pid) ? '<button type="button" class="pl-kick" data-kick="' + esc(pid) + '">내보내기</button>' : '';
       if (M.isHost && pid !== M.pid) kick = '<button type="button" class="pl-team' + (p.tm ? ' on' : '') + '" data-team="' + esc(pid) + '">' + (p.tm ? '팀 ' + p.tm : '팀 없음') + '</button>' + (p.c ? '<button type="button" class="pl-team" data-mg="' + esc(pid) + '">합병</button>' : '') + kick;
       return '<div class="pl-row' + (pid === M.pid ? ' mine' : '') + '"><span class="pl-no">' + (i + 1) + '</span><span class="pl-bar" style="background:' + esc(p.c ? cColor(p.c) : '#475569') + '"></span><canvas width="28" height="28" data-cid="' + esc(p.c || '') + '"></canvas><div class="pl-main"><b>' + esc(names[pid]) + '</b>' + tags.join('') + '<span class="pl-sub">' + sub + '</span></div>' + (val ? '<span class="pl-val">' + val + '</span>' : '') + kick + '</div>';
@@ -10304,7 +10463,7 @@ if (document.readyState === 'loading') {
   // 사람이 많을수록 조금씩 간격을 늘려 호스트 기기가 버티게 해요 (5명까지 0.2초, 26명 0.35초)
   function directGap(h) { var n = 0; h.pc.forEach(function (c) { if (c) n++; }); return n <= 5 ? DIRECT_GAP : Math.min(350, DIRECT_GAP + (n - 5) * 7); }
   function fbGap(h) {
-    var n = 0; h.pc.forEach(function (c, pid) { var p = h.players.get(pid); if (c && p && p.c && c.direct === false) n++; });
+    var n = 0; h.pc.forEach(function (c, pid) { var p = h.players.get(pid); if (c && p && p.c && c.direct === false && !c.cheap) n++; });
     // 서버를 거치는 사람이 많을수록 간격을 늘려 무료 사용량 안에 머물러요. 몇 명이든 호스트가 1초에 1.5번쯤만 저장해요 (12-21)
     return Math.max(1000, n * 600);
   }
@@ -10351,12 +10510,13 @@ if (document.readyState === 'loading') {
       var isRel = RL.rel.has(pid) && RL.rel.get(pid).size > 0;
       var B = W.base.get(pid);
       if (B && B.c !== c) B = null;
-      var direct = c.direct !== false;
+      var direct = c.direct !== false, cheap = direct || !!c.cheap;
       // 처음 세상을 보낼 때는 바로 연결이 열리기를 3초까지 기다려요 (같은 와이파이면 보통 1초 안에 열려요)
-      if (!B && !direct) { if (!c.__seenAt) c.__seenAt = t; if (t - c.__seenAt < 3000) return; }
+      if (!B && !cheap) { if (!c.__seenAt) c.__seenAt = t; if (t - c.__seenAt < 3000) return; }
       if (B) {
-        var gap = direct ? DG : FG;
-        if (W.kick[pid]) gap = direct ? 40 : 900;
+        // 빠른 연결 서버(rt)를 거치면 0.3초마다, Firestore 를 거치면 드물게 보내요
+        var gap = direct ? DG : cheap ? Math.max(DG, 300) : FG;
+        if (W.kick[pid]) gap = direct ? 40 : cheap ? 60 : 900;
         if (t - B.at < gap) return;
       }
       // 처음 받는 사람이 한꺼번에 몰리면 0.1초마다 4명씩 나눠서 보내요
@@ -10398,7 +10558,7 @@ if (document.readyState === 'loading') {
         if (up.length) msg.up = up;
         if (rm.length) msg.ud = rm;
         B.n++;
-        if ((B.n % 8 === 0 || !direct) && U.length) { var ux = []; for (var e = 0; e < U.length && e < 600; e++) ux.push(U[e].__id, U[e].x | 0, U[e].y | 0); msg.ux = ux; }
+        if ((B.n % 8 === 0 || (!direct && (!cheap || B.n % 3 === 0))) && U.length) { var ux = []; for (var e = 0; e < U.length && e < 600; e++) ux.push(U[e].__id, U[e].x | 0, U[e].y | 0); msg.ux = ux; }
       }
       if (B.al !== alKey) { msg.al = al; B.al = alKey; }
       if (B.dk !== dkKey) { msg.dk = dk; B.dk = dkKey; }
@@ -10817,7 +10977,7 @@ if (document.readyState === 'loading') {
   function netShow(g) {
     var c = M.hostConn; if (!c) return;
     var d = c.direct !== false, ms = Math.round(W.rtt || 0);
-    var txt = (d ? '바로 연결' : '서버 경유') + (ms ? ' · 반응 ' + (ms < 1000 ? ms + 'ms' : (ms / 1000).toFixed(1) + '초') : '') + relayText();
+    var txt = (d ? '바로 연결' : (M.hostConn && M.hostConn.cheap) ? '빠른 서버 경유' : '서버 경유') + (ms ? ' · 반응 ' + (ms < 1000 ? ms + 'ms' : (ms / 1000).toFixed(1) + '초') : '') + relayText();
     var el = $('st-net');
     if (el && el.textContent !== txt) { el.textContent = txt; el.className = d ? 'ok' : 'warn'; }
     var mode = d ? 'd' : 'f';
