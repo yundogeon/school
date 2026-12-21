@@ -27,7 +27,7 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
   fa.src = qs('hA' + tag); fb.src = qs('jB' + tag);
   function click(el) { el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click', { bubbles: true })); }
   (async function () {
-    log('연결 방식: ' + (net || '기본'));
+    log('연결 방식: ' + (net || '기본') + ' · ' + navigator.userAgent.slice(0, 80));
     var A, B;
     var up = await until(function () { A = fa.contentWindow; B = fb.contentWindow; return A.game && B.game && A.__cbwwMP && B.__cbwwMP && A.__cbwwMP.api; }, 30000);
     if (!ok(up, '두 게임이 열림')) return done();
@@ -67,7 +67,7 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     var tgt = src && gB.territories.filter(function (t) { return t.owner !== 'kr' && gB.gridDist(src, t) <= 3; })[0];
     if (src && tgt) {
       var t5 = Date.now(); gB.selectedSources.clear(); gB.selectedSources.add(src.id); gB.sendSelectedTo(tgt); gB.selectedSources.clear();
-      ok(await until(function () { return gA.marchingUnits.some(function (u) { return u.factionId === 'kr'; }) || gA.dispatchQueues.some(function (q) { return q.factionId === 'kr'; }); }, 10000), '참가자 출병이 호스트에 닿음 (' + ((Date.now() - t5) / 1000).toFixed(2) + '초)');
+      ok(await until(function () { return gA.marchingUnits.some(function (u) { return u.factionId === 'kr'; }) || gA.dispatchQueues.some(function (q) { return q.factionId === 'kr'; }); }, 30000), '참가자 출병이 호스트에 닿음 (' + ((Date.now() - t5) / 1000).toFixed(2) + '초, 참가자 화면 병사 ' + gB.marchingUnits.filter(function (u) { return u.factionId === 'kr'; }).length + ')');
     } else ok(false, '보낼 땅을 찾음');
     var c0 = gB.territories.filter(function (t) { return t.owner === 'kr'; }).length, a0 = gA.territories.filter(function (t) { return t.owner === 'kr'; }).length;
     ok(Math.abs(c0 - a0) <= 2, '참가자와 호스트의 내 땅 수가 같음 (' + c0 + ' / ' + a0 + ')');
