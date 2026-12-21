@@ -8287,8 +8287,9 @@ if (document.readyState === 'loading') {
       }
     };
   }
-  function net() { return window.__CBWW_NET || (net._p = net._p || (window.__CBWW_USE_PEERJS ? peerNet() : window.__CBWW_FB ? fsNet() : autoNet())); }
+  function net() { return window.__CBWW_NET || (net._p = net._p || (window.__CBWW_USE_PEERJS ? peerNet() : (window.__CBWW_FB && !window.__CBWW_AUTO) ? fsNet() : autoNet())); }
   window.__cbwwNetMode = function () { var n = net(); return n.mode ? n.mode() : null; };
+  window.__cbwwNetRecheck = function () { var n = net(); return n.recheck ? n.recheck() : Promise.resolve(false); };
 
   // ---------- 상태 ----------
   var M = {
@@ -8347,8 +8348,9 @@ if (document.readyState === 'loading') {
         // 방 목록 서버에 없는 방(호스트가 서버에 올리지 못한 방)은 PeerJS 로 찾은 것을 그대로 둬요
         Object.keys(M.lobby).forEach(function (k) { if (!rooms[k] && M.rooms[k]) rooms[k] = M.rooms[k]; });
         M.rooms = rooms; M.scanned = true; renderRoomList();
+        // 1분마다 연결 서버에 저장이 되는지 다시 봐요. 안 되면 모든 기기가 예비 연결로 옮겨 가요
         M.scanN = (M.scanN || 0) + 1;
-        if (M.scanN % 3 === 1 && !window.__CBWW_NET) peerScan(function (n) { return !rooms[n]; });
+        if (M.scanN % 5 === 0 && N.recheck) N.recheck().then(function (sw) { if (sw && !M.roomId) { M.rooms = {}; renderRoomList(); scan(); } });
       }, function (e) {
         if (e && e.nolist) { peerScan(); return; }
         listMsg('온라인 연결 서버에 닿지 못했어요. 와이파이를 확인해 주세요. 잠시 뒤 다시 찾아볼게요.');
@@ -9087,7 +9089,7 @@ if (document.readyState === 'loading') {
           var lastAt = 0, t0 = now(), myRef = F.doc(db, FS_COL, me), inbox = F.collection(db, FS_COL, me, 'in');
           function post(dst, k, c, d) {
             if (dead) return Promise.resolve();
-            lastAt = Math.max(now(), lastAt + 1);
+            lastAt = Math.max(now(), lastAt + 1); fsWrites(1);
             return F.addDoc(F.collection(db, FS_COL, dst, 'in'), { s: me, k: k, c: c, d: d === undefined ? '' : JSON.stringify(d), at: lastAt })
               .catch(function (e) { netStat('fs', '메시지를 보내지 못했어요 (' + ((e && e.code) || '오류') + ')'); });
           }
@@ -9109,9 +9111,10 @@ if (document.readyState === 'loading') {
                 if (closed || !o) return;
                 var direct = !!(dc && dc.readyState === 'open');
                 // 바로 연결이 안 될 때만 서버를 거쳐요. 이때는 횟수를 줄여요 (무료 사용량 아끼기).
-                if (!direct && ((o.t === 'S' && M.room && M.room.status === 'playing') || (o.t === 'G' && !o.now && !(o.g && (o.g.out || o.g.win))))) {
-                  var t = o.t; lazy[t] = o;
-                  if (!lazyT[t]) lazyT[t] = setTimeout(function () { lazyT[t] = null; var x = lazy[t]; lazy[t] = null; lastSent[t] = now(); if (x) raw(x); }, Math.max(0, (lastSent[t] || 0) + 12000 - now()));
+                var isVw = o.t === 'Q' && o.a === 'vw';
+                if (!direct && (isVw || (o.t === 'S' && M.room && M.room.status === 'playing') || (o.t === 'G' && !o.now && !(o.g && (o.g.out || o.g.win))))) {
+                  var t = isVw ? 'vw' : o.t; lazy[t] = o;
+                  if (!lazyT[t]) lazyT[t] = setTimeout(function () { lazyT[t] = null; var x = lazy[t]; lazy[t] = null; lastSent[t] = now(); if (x) raw(x); }, Math.max(0, (lastSent[t] || 0) + (t === 'vw' ? 10000 : 12000) - now()));
                   return;
                 }
                 if (o.t === 'H' && !direct) { if (now() - lastH < 30000) return; lastH = now(); }
@@ -9127,15 +9130,34 @@ if (document.readyState === 'loading') {
                 if (onC) onC();
               }
             };
+            // 서버를 거칠 때는 한 번에 묶어서 보내요. 명령은 0.25초, 나머지는 1초 안에 모아요 (저장 횟수 줄이기)
+            var ob = [], obT = null, obAt = 0;
+            function flushOut() {
+              obT = null; if (!ob.length || closed) return;
+              var all = ob; ob = []; obAt = now();
+              if (dc && dc.readyState === 'open') { all.forEach(function (o) { try { dc.send(JSON.stringify(o)); } catch (e) {} }); return; }
+              var part = [], size = 0;
+              all.forEach(function (o) {
+                var n = JSON.stringify(o).length;
+                if (part.length && size + n > 26000) { post(dst, 'm', key, { __bt: 1, m: part }); part = []; size = 0; }
+                part.push(o); size += n;
+              });
+              if (part.length) post(dst, 'm', key, part.length === 1 ? part[0] : { __bt: 1, m: part });
+            }
             function raw(o) {
               if (closed) return;
               if (o.t === 'S') o = Object.assign({}, o, { q: ++sSeq });
               if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(o)); return; } catch (e) {} }
-              post(dst, 'm', key, o);
+              ob.push(o);
+              var urgent = (o.t === 'Q' && o.a !== 'vw') || o.t === 'J' || o.t === 'JOK' || o.t === 'NO' || o.t === 'P' || o.t === 'I' || o.t === 'X';
+              var wait = (urgent ? 250 : 700) - (now() - obAt);
+              if (obT && urgent) { clearTimeout(obT); obT = null; }
+              if (!obT) obT = setTimeout(flushOut, Math.max(urgent ? 30 : 60, wait));
             }
             C._in = function (o) {
               C.lastAt = now();
               if (!o || typeof o !== 'object') return;
+              if (o.__bt && Array.isArray(o.m)) { o.m.forEach(function (x) { C._in(x); }); return; }
               if (o.t === '_ic') { if (o.c) { pend.push(o.c); C._flush(); } return; }
               if (o.t === '_ro') { reAnswer(o.sdp); return; }
               if (o.t === '_ra') { if (pc && o.sdp && pc.signalingState === 'have-local-offer') pc.setRemoteDescription(o.sdp).then(C._flush, function () {}); return; }
@@ -9353,98 +9375,69 @@ if (document.readyState === 'loading') {
     };
   }
 
-  // 연결 방식 (12-21 저녁 다시 짬)
-  // - 방 목록: 연결 서버(Firestore)에 방마다 문서 하나. 읽기는 싸고, 호스트는 20초에 한 번만 저장해요.
-  // - 게임 연결: PeerJS 로 기기끼리 바로(WebRTC). 바로 안 되면 TURN 중계, 그래도 안 되면 PeerJS 서버를 거쳐요.
-  //   Firestore 로 게임 데이터를 나르면 2명만으로 1분에 약 350번 저장해서 무료 하루 저장량(2만 번)이 금방 바닥나요.
-  // - PeerJS 서버에 닿지 못하는 기기만 예전처럼 Firestore 로 연결해요. 호스트는 두 쪽을 모두 받아요.
-  // - 방 목록 서버를 못 쓰면 PeerJS 로 방 번호를 하나씩 찾아봐요.
+  // 연결 방식 (12-21 저녁 다시 정리)
+  // - 방 목록과 처음 서로 찾기: 연결 서버(Firestore). 게임 데이터는 WebRTC 로 기기끼리 바로(STUN, TURN 중계 포함) 보내요.
+  // - 바로 연결이 안 되는 망에서만 게임 데이터를 Firestore 로 날라요. 이때는 묶어서 드물게 보내요(무료 사용량 아끼기).
+  // - Firestore 를 쓸 수 없으면(규칙, 하루 사용량, 응답 없음) PeerJS 로 바꿔요. PeerJS 서버는 데이터를 대신 날라 주지 않아서,
+  //   이때는 기기끼리 바로 연결되는 망에서만 같이 할 수 있어요.
+  function fsWrites(add) {
+    try {
+      var k = 'cbww_fsw', d = new Date().toISOString().slice(0, 10), v = JSON.parse(localStorage.getItem(k) || '{}');
+      if (v.d !== d) v = { d: d, n: 0 };
+      if (add) { v.n += add; localStorage.setItem(k, JSON.stringify(v)); }
+      return v.n;
+    } catch (e) { return 0; }
+  }
   function errText(e) { return String((e && (e.type || e.code || e.message)) || e || ''); }
-  function isTaken(e) { return /unavailable-id/.test(errText(e)); }
   function timeoutP(p, ms) {
     return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('fs-timeout')); }, ms); })]);
   }
   function autoNet() {
-    var f = fsNet(), pn = peerNet();
+    var f = fsNet(), pick = null, pP = null, why = '';
     var force = ((location.search.match(/[?&]net=(peer|fs)/) || [])[1]) || '';
-    var mode = { list: '', conn: '' };
-    function noList() { var er = new Error('nolist'); er.nolist = 1; return er; }
-    function joinW(pw) {
-      // 참가자: PeerJS 로 먼저, 안 되면 연결 서버로
-      var fw = null, fwP = null;
-      function getF() { if (fw) return Promise.resolve(fw); if (!fwP) fwP = f.open().then(function (x) { fw = x; return x; }, function (e) { fwP = null; throw e; }); return fwP; }
-      var cb = null;
-      var W = {
-        id: pw ? pw.id : null,
-        onConn: function (c) { cb = c; if (pw) pw.onConn(c); if (fw) fw.onConn(c); },
-        connect: function (target, ms, opt) {
-          var viaF = function () { return getF().then(function (x) { if (cb) x.onConn(cb); return x.connect(target, ms, opt); }); };
-          if (!pw) return viaF();
-          return pw.connect(target, ms, opt).catch(function (e) {
-            if (force === 'peer') throw e;
-            return viaF().catch(function () { throw e; });
-          });
-        },
-        destroy: function () { try { if (pw) pw.destroy(); } catch (e) {} try { if (fw) fw.destroy(); } catch (e) {} }
-      };
-      return W;
+    function bad(e) { return /permission|resource-exhausted|quota|exhausted|fs-timeout/i.test(errText(e)); }
+    function usePeer(e) {
+      pick = peerNet(); why = errText(e);
+      var q = /resource-exhausted|quota|exhausted/i.test(why), t = /fs-timeout/.test(why), forced = why === 'forced';
+      netStat('fs', forced ? '예비 연결 사용 중' : q ? '연결 서버의 오늘 무료 사용량이 다 찼어요. 예비 연결로 해요' : t ? '연결 서버가 답이 없어서 예비 연결로 해요' : '연결 서버를 쓸 수 없어서 예비 연결로 해요');
+      return pick;
     }
-    function openJoin() {
-      if (force === 'fs') return f.open().then(function (fw) { mode.conn = 'fs'; return fw; });
-      return timeoutP(pn.open(null), 12000).then(function (pw) { mode.conn = 'peer'; return joinW(pw); }, function (e) {
-        if (force === 'peer') throw e;
-        mode.conn = 'fs';
-        netStat('pj', '기기끼리 연결 서버에 닿지 못해서 방 목록 서버로 연결해요');
-        return f.open();
+    function health() { return f.list().then(function () { return f.probe(); }); }
+    function choose() {
+      if (pick) return Promise.resolve(pick);
+      if (pP) return pP;
+      if (force === 'peer') return Promise.resolve(usePeer({ message: 'forced' }));
+      // 읽기만 되고 저장이 안 되면 방 정보가 안 올라가서 다른 기기에 방이 안 보여요. 저장도 되는지 확인해요
+      pP = timeoutP(health(), 9000).then(function () { pick = f; pP = null; return f; }, function (e) {
+        pP = null;
+        if (!bad(e) || force === 'fs') throw e;
+        return usePeer(e);
       });
-    }
-    function openHost(id) {
-      var pP = force === 'fs' ? Promise.reject(new Error('off')) : timeoutP(pn.open(id), 15000);
-      var fRaw = force === 'peer' ? Promise.reject(new Error('off')) : f.open(id);
-      var info = null, cb = null, dead = false, W = null, fw = null;
-      function attachF(x) {
-        if (dead) { try { x.destroy(); } catch (e) {} return; }
-        fw = x; if (W) { W._f = x; if (cb) x.onConn(cb); if (info) x.setInfo(info); }
-      }
-      return pP.then(function (pw) { return pw; }, function (e) { if (isTaken(e)) throw e; return null; }).then(function (pw) {
-        // 연결 서버 쪽은 9초만 기다려요. 늦게 되면 그때 붙여요.
-        var fState = { done: false, err: null, w: null };
-        var fWait = fRaw.then(function (x) { fState.done = true; fState.w = x; }, function (e) { fState.done = true; fState.err = e; });
-        return Promise.race([fWait, new Promise(function (r) { setTimeout(r, 9000); })]).then(function () {
-          if (fState.err && isTaken(fState.err)) { if (pw) pw.destroy(); throw fState.err; }
-          if (!pw && !fState.w) {
-            if (!fState.done) fRaw.then(function (x) { x.destroy(); }, function () {});
-            throw UErr('방을 열지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
-          }
-          W = {
-            id: id, _p: pw, _f: null,
-            onConn: function (c) { cb = c; if (pw) pw.onConn(c); if (fw) fw.onConn(c); },
-            setInfo: function (inf) { info = inf; if (fw) fw.setInfo(inf); },
-            connect: function (t, ms, o) { return pw ? pw.connect(t, ms, o) : fw.connect(t, ms, o); },
-            destroy: function () { dead = true; try { if (pw) pw.destroy(); } catch (e) {} try { if (fw) fw.destroy(); } catch (e) {} }
-          };
-          if (fState.w) attachF(fState.w);
-          else if (!fState.done) fRaw.then(attachF, function () {});
-          mode.conn = pw ? 'peer' : 'fs';
-          if (pw && !fState.w) netStat('fs', fState.done ? '방 목록 서버에 방을 올리지 못했어요. 다른 기기는 방 번호로 찾아요' : '방 목록 서버가 느려요. 기다리는 중이에요');
-          return W;
-        });
-      });
+      return pP;
     }
     return {
       list: function () {
-        if (force === 'peer') return Promise.reject(noList());
-        return timeoutP(f.list(), 8000).then(function (arr) { mode.list = 'fs'; return arr; }, function (e) {
-          mode.list = 'peer';
-          var q = /resource-exhausted|quota|exhausted/i.test(errText(e));
-          netStat('fs', q ? '방 목록 서버의 오늘 사용량이 다 찼어요. 방 번호로 하나씩 찾아요' : '방 목록 서버에 닿지 못했어요. 방 번호로 하나씩 찾아요');
-          throw noList();
+        return choose().then(function (n) {
+          if (!n.list) { var er = new Error('nolist'); er.nolist = 1; throw er; }
+          return timeoutP(n.list(), 9000).catch(function (e) { if (n === f && bad(e) && force !== 'fs') { usePeer(e); var er2 = new Error('nolist'); er2.nolist = 1; throw er2; } throw e; });
         });
       },
-      open: function (id) { return id ? openHost(id) : openJoin(); },
+      open: function (id) {
+        return choose().then(function (n) {
+          return timeoutP(n.open(id), n === f ? 15000 : 60000).catch(function (e) {
+            if (n === f && bad(e) && force !== 'fs') return usePeer(e).open(id);
+            throw e;
+          });
+        });
+      },
+      // 방 목록 화면에 있는 동안 1분마다 다시 확인해요. 중간에 사용량이 다 차도 모든 기기가 같은 쪽으로 옮겨 가요
+      recheck: function () {
+        if (pick !== f || force === 'fs') return Promise.resolve(false);
+        return timeoutP(health(), 9000).then(function () { return false; }, function (e) { if (!bad(e)) return false; usePeer(e); return true; });
+      },
       wipe: function () { return f.wipe(); },
-      mode: function () { return { list: mode.list, conn: mode.conn, force: force }; },
-      check: function () { return netCheck(f, pn); }
+      mode: function () { return { net: pick === f ? 'fs' : pick ? 'peer' : '', why: why, force: force, writes: fsWrites() }; },
+      check: function () { return netCheck(f, peerNet()); }
     };
   }
   // 연결 점검: 이 기기에서 무엇이 되고 안 되는지 하나씩 봐요 (학교망 원인 찾기용)
@@ -10312,8 +10305,8 @@ if (document.readyState === 'loading') {
   function directGap(h) { var n = 0; h.pc.forEach(function (c) { if (c) n++; }); return n <= 5 ? DIRECT_GAP : Math.min(350, DIRECT_GAP + (n - 5) * 7); }
   function fbGap(h) {
     var n = 0; h.pc.forEach(function (c, pid) { var p = h.players.get(pid); if (c && p && p.c && c.direct === false) n++; });
-    // 서버를 거치는 사람이 많을수록 간격을 늘려 무료 사용량 안에 머물러요 (1명 0.7초, 2명 0.8초, 5명 2초)
-    return Math.max(700, n * 400);
+    // 서버를 거치는 사람이 많을수록 간격을 늘려 무료 사용량 안에 머물러요. 몇 명이든 호스트가 1초에 1.5번쯤만 저장해요 (12-21)
+    return Math.max(1000, n * 600);
   }
   function kickSend(pid) {
     W.kick[pid] = true;
@@ -10363,7 +10356,7 @@ if (document.readyState === 'loading') {
       if (!B && !direct) { if (!c.__seenAt) c.__seenAt = t; if (t - c.__seenAt < 3000) return; }
       if (B) {
         var gap = direct ? DG : FG;
-        if (W.kick[pid]) gap = direct ? 40 : 350;
+        if (W.kick[pid]) gap = direct ? 40 : 900;
         if (t - B.at < gap) return;
       }
       // 처음 받는 사람이 한꺼번에 몰리면 0.1초마다 4명씩 나눠서 보내요
@@ -11420,7 +11413,7 @@ if (document.readyState === 'loading') {
   }
   // 다른 나라를 누르면(사람 나라) 또는 꾹 누르면(모든 나라) 고를 수 있는 카드 (12-21: 동맹 끊기도)
   function nationCard(cid, force) {
-    var g = game(); if (!g || !g.isRunning || !cid || cid === 'neutral' || cid === g.playerCountryId) return false;
+    var g = game(); if (!g || !g.isRunning || !cid || cid === 'neutral' || cid === g.playerCountryId || g.mpRole === 'host') return false;
     var human = W.role === 'client' && M.inMatch && g.mpHumansC && g.mpHumansC.has(cid);
     if (!human && !force) return false;
     if (RQ.open) return false;
@@ -12031,6 +12024,31 @@ if (document.readyState === 'loading') {
     var pinch = null, lp = null;
     function mid(t, rc) { return { x: (t[0].clientX + t[1].clientX) / 2 - rc.left, y: (t[0].clientY + t[1].clientY) / 2 - rc.top }; }
     function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy) || 1; }
+    // 다른 나라 땅을 길게 누르면 나라 메뉴 (터치와 마우스 모두, 12-21)
+    function holdFire(x, y) {
+      var rc = cv.getBoundingClientRect(), w = g.screenToWorld(x - rc.left, y - rc.top);
+      var hit = g.findTerritoryAt(w.x, w.y);
+      var fog = hit && !g.devRevealFog && g.visibleSet && !g.visibleSet.has(hit.id);
+      if (!hit || fog || !hit.owner || hit.owner === 'neutral' || hit.owner === g.playerCountryId || g.mpRole === 'host') return false;
+      g.isDragging = false; g.isPanning = false; g.isLassoing = false;
+      if (g.selectedSources) g.selectedSources.clear();
+      if (g.selectedTargets) g.selectedTargets.clear();
+      g.dragTargetNode = null; g.__holdAt = Date.now();
+      if (!(g.onNationMenu && g.onNationMenu(hit.owner))) g.toggleAllianceWith(hit.owner);
+      SB.lastDip = '';
+      try { if (navigator.vibrate) navigator.vibrate(30); } catch (x) {}
+      return true;
+    }
+    var mh = null;
+    cv.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !g.isRunning) return;
+      var x = e.clientX, y = e.clientY;
+      clearTimeout(mh && mh.t);
+      mh = { x: x, y: y, t: setTimeout(function () { mh = null; holdFire(x, y); }, 600) };
+    }, true);
+    window.addEventListener('pointermove', function (e) { if (mh && Math.abs(e.clientX - mh.x) + Math.abs(e.clientY - mh.y) > 8) { clearTimeout(mh.t); mh = null; } }, true);
+    window.addEventListener('pointerup', function () { if (mh) { clearTimeout(mh.t); mh = null; } }, true);
+    window.addEventListener('pointercancel', function () { if (mh) { clearTimeout(mh.t); mh = null; } }, true);
     cv.addEventListener('touchstart', function (e) {
       if (!g.isRunning) return;
       if (e.touches.length === 2) { var rc0 = cv.getBoundingClientRect(), m0 = mid(e.touches, rc0); pinch = { d: dist(e.touches), z: g.cam.zoom, w: g.screenToWorld(m0.x, m0.y) }; g.__panMoved = true; clearTimeout(lp && lp.t); lp = null; return; }
@@ -12039,18 +12057,7 @@ if (document.readyState === 'loading') {
       clearTimeout(lp && lp.t);
       lp = { x: x, y: y, t: setTimeout(function () {
         if (!lp) return; lp = null;
-        var rc = cv.getBoundingClientRect(), w = g.screenToWorld(x - rc.left, y - rc.top);
-        var hit = g.findTerritoryAt(w.x, w.y);
-        var fog = hit && !g.devRevealFog && g.visibleSet && !g.visibleSet.has(hit.id);
-        if (hit && !fog && hit.owner && hit.owner !== 'neutral' && hit.owner !== g.playerCountryId) {
-          g.isDragging = false; g.isPanning = false;
-          if (g.selectedSources) g.selectedSources.clear();
-          if (g.selectedTargets) g.selectedTargets.clear();
-          g.dragTargetNode = null;
-          if (!(g.onNationMenu && g.onNationMenu(hit.owner))) g.toggleAllianceWith(hit.owner);
-          SB.lastDip = '';
-          try { if (navigator.vibrate) navigator.vibrate(30); } catch (x) {}
-        }
+        holdFire(x, y);
       }, 600) };
     }, { passive: true, capture: true });
     window.addEventListener('touchmove', function (e) {
