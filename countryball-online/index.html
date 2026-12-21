@@ -7959,7 +7959,7 @@ if (document.readyState === 'loading') {
             if (!t0) t0 = ts;
             if (ts - t0 >= 2500) {
               var avg = sum / n, dpr = window.devicePixelRatio || 1, cap = Math.min(dpr, window.__cbDprCap || 2);
-              if (avg > 25 && cap > 1) {
+              if (avg > 20 && cap > 1) {
                 var nx = 1; for (var i = 0; i < STEPS.length; i++) if (STEPS[i] < cap - 0.01) { nx = STEPS[i]; break; }
                 window.__cbDprCap = nx; window.__cbDprAuto = (window.__cbDprAuto || 0) + 1;
                 try { this.resize(); } catch (e) {}
@@ -7976,7 +7976,7 @@ if (document.readyState === 'loading') {
   // ---------- 태블릿에서는 화면 해상도를 조금 낮춰 빠르게 ----------
   if (window.__cbDprCap === undefined) {
     var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 1);
-    if (touch && Math.min(screen.width || 0, screen.height || 0) >= 600) window.__cbDprCap = 1.5;
+    if (touch && Math.min(screen.width || 0, screen.height || 0) >= 600) window.__cbDprCap = 1;   // 12-21: 패드는 1로 (그리는 양이 1.5일 때의 약 절반)
   }
 })();
 </script>
