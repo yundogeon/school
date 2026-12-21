@@ -32,8 +32,17 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     var up = await until(function () { A = fa.contentWindow; B = fb.contentWindow; return A.game && B.game && A.__cbwwMP && B.__cbwwMP && A.__cbwwMP.api; }, 30000);
     if (!ok(up, '두 게임이 열림')) return done();
     var dA = A.document, dB = B.document;
+    await sleep(2500);
+    async function toMulti(d) {
+      for (var i = 0; i < 20; i++) {
+        var pane = d.getElementById('mp-room-list');
+        if (pane && pane.offsetParent) return true;
+        click(d.querySelector('[data-mode=multi]')); await sleep(500);
+      }
+      return false;
+    }
+    ok(await toMulti(dA) && await toMulti(dB), '두 게임 모두 같이 하기 화면');
     dA.getElementById('mp-player-name').value = '시험호스트'; dB.getElementById('mp-player-name').value = '시험참가';
-    click(dA.querySelector('[data-mode=multi]')); click(dB.querySelector('[data-mode=multi]'));
     var RN = '시험방 자동 ' + tag;
     dA.getElementById('mp-room-name').value = RN;
     var t1 = Date.now(); click(dA.getElementById('btn-create-room'));
