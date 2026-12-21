@@ -7985,7 +7985,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-2';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9002,6 +9002,32 @@ if (document.readyState === 'loading') {
                 post(dst, 'm', key, { t: '_ro', sdp: { type: p2.localDescription.type, sdp: p2.localDescription.sdp } });
               } catch (e) {}
             };
+            // 바로 연결이 안 됐거나 끊겼으면 서버로 주고받으면서 뒤에서 계속 다시 시도해요 (12-21)
+            // 처음 6초, 15초, 24초 뒤에 시도하고, 그 뒤로는 30초마다 (최대 10번). 되면 그때부터 바로 연결로 보내요
+            var kT = null, kN = 0;
+            C._keep = function () {
+              if (kT) return;
+              var step = function () {
+                kT = null;
+                if (closed) return;
+                if (C.direct) { kN = 0; return; }
+                if (kN >= 10) return;
+                kN++;
+                C._retry();
+                kT = setTimeout(step, kN < 2 ? 9000 : 30000);
+              };
+              kT = setTimeout(step, kN === 0 ? 6000 : 15000);
+            };
+            C._dcNow = function () { return dc; };
+            var dc0 = C._dc;
+            C._dc = function (ch) {
+              dc0(ch);
+              var oc = ch.onclose;
+              ch.onclose = function (ev) {
+                try { if (oc) oc.call(ch, ev); } catch (e) {}
+                if (!closed && dc === ch && C._keep && C.__out) { netStat('rtc', '바로 연결이 끊겨서 서버를 거쳐요. 다시 연결하는 중이에요'); C._keep(); }
+              };
+            };
             conns[key] = C;
             return C;
           }
@@ -9094,10 +9120,11 @@ if (document.readyState === 'loading') {
                     } catch (e) { offer = null; }
                   }
                   if (settled) return;
+                  C.__out = true;
                   C._acc = function (d) {
                     if (settled) return; settled = true; clearTimeout(tAll);
                     if (pc && d && d.sdp) { pc.setRemoteDescription(d.sdp).then(C._flush, function () {}); }
-                    [9000, 25000, 60000].forEach(function (ms) { setTimeout(function () { if (!C.closed && !C.direct) C._retry(); }, ms); });
+                    C._keep();
                     ok(C);
                   };
                   post(target, 'o', C.key, { sdp: offer });
@@ -10011,6 +10038,8 @@ if (document.readyState === 'loading') {
       var B = W.base.get(pid);
       if (B && B.c !== c) B = null;
       var direct = c.direct !== false;
+      // 처음 세상을 보낼 때는 바로 연결이 열리기를 3초까지 기다려요 (같은 와이파이면 보통 1초 안에 열려요)
+      if (!B && !direct) { if (!c.__seenAt) c.__seenAt = t; if (t - c.__seenAt < 3000) return; }
       if (B) {
         var gap = direct ? DG : FG;
         if (W.kick[pid]) gap = direct ? 40 : 350;
