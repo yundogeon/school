@@ -9017,6 +9017,12 @@ if (document.readyState === 'loading') {
           });
         }).catch(function (e) { netStat('fs', '연결 서버에 닿지 못했어요 (' + ((e && (e.code || e.message)) || '오류') + ')'); throw e; });
       },
+      probe: function () {
+        return loadFB().then(function (X) {
+          var F = X.F, ref = F.doc(X.db, FS_COL, 'probe-' + rid(10));
+          return F.setDoc(ref, { at: now() }).then(function () { F.deleteDoc(ref).catch(function () {}); });
+        });
+      },
       // 모든 같이 하기 방과 받은 편지함을 지워요 (12-21, 사용자가 직접 누를 때만)
       wipe: function () {
         return loadFB().then(async function (X) {
@@ -9312,7 +9318,8 @@ if (document.readyState === 'loading') {
       pick = peerNet();
       var q = /resource-exhausted|quota|exhausted/i.test(String((e && (e.code || e.message)) || ''));
       var t = /fs-timeout/.test(String((e && e.message) || ''));
-      netStat('fs', q ? '연결 서버의 오늘 사용량이 다 찼어요. 예비 연결로 해요' : t ? '연결 서버가 답이 없어서 예비 연결로 해요' : '예비 연결 사용 중 (Firebase 규칙 추가가 필요해요)');
+      var forced = e && e.message === 'forced';
+      netStat('fs', forced ? '예비 연결 사용 중' : q ? '연결 서버의 오늘 사용량이 다 찼어요. 예비 연결로 해요' : t ? '연결 서버가 답이 없어서 예비 연결로 해요' : '예비 연결 사용 중 (Firebase 규칙 추가가 필요해요)');
       return pick;
     }
     function race(p, ms) { return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('fs-timeout')); }, ms); })]); }
@@ -9320,7 +9327,8 @@ if (document.readyState === 'loading') {
       if (pick) return Promise.resolve(pick);
       if (pP) return pP;
       if (/[?&]net=peer/.test(location.search)) return Promise.resolve(usePeer({ message: 'forced' }));
-      pP = race(f.list(), 8000).then(function () { pick = f; pP = null; return f; }, function (e) {
+      // 읽기만 되고 저장이 안 되면(하루 무료 저장량이 다 찼을 때) 방 정보가 안 올라가서 다른 기기에 방이 안 보여요. 저장도 되는지 한 번 확인해요
+      pP = race(f.list().then(function () { return f.probe ? f.probe() : 0; }), 8000).then(function () { pick = f; pP = null; return f; }, function (e) {
         pP = null;
         if (!bad(e)) throw e;
         return usePeer(e);
