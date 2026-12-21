@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>컨트리볼 같이 하기 연결 시험</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body { font-family: system-ui, sans-serif; margin: 12px; background: #f8fafc; color: #0f172a; }
+h1 { font-size: 18px; margin: 0 0 6px; }
+#log { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; min-height: 120px; }
+#result { font-weight: 800; font-size: 16px; margin: 8px 0; }
+.frames { display: flex; gap: 8px; margin-top: 8px; }
+iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; background: #000; }
+</style></head>
+<body>
+<h1>같이 하기 연결 시험 (한 브라우저 안에서 호스트와 참가자)</h1>
+<div id="result">시험 중이에요</div>
+<div id="log"></div>
+<div class="frames"><iframe id="fa" title="호스트"></iframe><iframe id="fb" title="참가자"></iframe></div>
+<script>
+(function () {
+  var Q = new URLSearchParams(location.search), net = Q.get('net') || '', tag = Math.random().toString(36).slice(2, 7);
+  var L = document.getElementById('log'), RES = document.getElementById('result'), T0 = Date.now(), fails = 0;
+  function log(m) { L.textContent += ((Date.now() - T0) / 1000).toFixed(1) + 's  ' + m + '\n'; }
+  function ok(c, m) { log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; return c; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function until(fn, ms) { var t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (e) {} await sleep(150); } return false; }
+  var qs = function (pid) { return './?pid=' + pid + (net ? '&net=' + net : ''); };
+  var fa = document.getElementById('fa'), fb = document.getElementById('fb');
+  fa.src = qs('hA' + tag); fb.src = qs('jB' + tag);
+  function click(el) { el.dispatchEvent(new el.ownerDocument.defaultView.MouseEvent('click', { bubbles: true })); }
+  (async function () {
+    log('연결 방식: ' + (net || '기본'));
+    var A, B;
+    var up = await until(function () { A = fa.contentWindow; B = fb.contentWindow; return A.game && B.game && A.__cbwwMP && B.__cbwwMP && A.__cbwwMP.api; }, 30000);
+    if (!ok(up, '두 게임이 열림')) return done();
+    var dA = A.document, dB = B.document;
+    dA.getElementById('mp-player-name').value = '시험호스트'; dB.getElementById('mp-player-name').value = '시험참가';
+    click(dA.querySelector('[data-mode=multi]')); click(dB.querySelector('[data-mode=multi]'));
+    var RN = '시험방 자동 ' + tag;
+    dA.getElementById('mp-room-name').value = RN;
+    var t1 = Date.now(); click(dA.getElementById('btn-create-room'));
+    if (!ok(await until(function () { return A.__cbwwMP.roomId; }, 40000), '호스트가 방을 엶 (' + ((Date.now() - t1) / 1000).toFixed(1) + '초)')) return done();
+    log('호스트 연결: ' + JSON.stringify(A.__cbwwNetMode && A.__cbwwNetMode()) + ' · ' + ((A.__cbwwNetStat || {}).last || ''));
+    var t2 = Date.now();
+    var seen = await until(function () { return dB.getElementById('mp-room-list').textContent.indexOf(RN) >= 0; }, 60000);
+    if (!ok(seen, '참가자 목록에 방이 보임 (' + ((Date.now() - t2) / 1000).toFixed(1) + '초)')) return done();
+    var item = Array.prototype.find.call(dB.querySelectorAll('#mp-room-list .room-item'), function (r) { return r.textContent.indexOf(RN) >= 0; });
+    var t3 = Date.now(); click(item.querySelector('button'));
+    if (!ok(await until(function () { return B.__cbwwMP.room && A.__cbwwMP.players.size >= 1; }, 45000), '참가자가 방에 들어감 (' + ((Date.now() - t3) / 1000).toFixed(1) + '초)')) return done();
+    log('참가자 연결: ' + JSON.stringify(B.__cbwwNetMode && B.__cbwwNetMode()));
+    B.__cbwwMP.api.pickCountry('kr');
+    ok(await until(function () { var p = null; A.__cbwwMP.players.forEach(function (x) { if (x.c === 'kr') p = x; }); return p; }, 15000), '참가자가 나라를 고름');
+    click(dA.getElementById('hb-btn-start'));
+    var t4 = Date.now();
+    if (!ok(await until(function () { var g = B.game; return B.__cbwwMP.inMatch && !g.__mpWait && g.territories.length > 100 && g.playerCountryId === 'kr'; }, 60000), '경기가 시작되고 참가자가 세상을 받음 (' + ((Date.now() - t4) / 1000).toFixed(1) + '초)')) return done();
+    var H = A.__cbwwMP.H, link = null; H.pc.forEach(function (c) { link = c; });
+    log('호스트-참가자 연결: ' + (link ? (link.direct === false ? (link.relay ? 'PeerJS 서버 경유' : '연결 서버 경유') : '바로 연결') : '없음'));
+    var gB = B.game, gA = A.game;
+    var src = gB.territories.filter(function (t) { return t.owner === 'kr' && t.troops > 4 && !t.isSpecOpsBase; }).sort(function (a, b) { return b.troops - a.troops; })[0];
+    var tgt = src && gB.territories.filter(function (t) { return t.owner !== 'kr' && gB.gridDist(src, t) <= 3; })[0];
+    if (src && tgt) {
+      var t5 = Date.now(); gB.selectedSources.clear(); gB.selectedSources.add(src.id); gB.sendSelectedTo(tgt); gB.selectedSources.clear();
+      ok(await until(function () { return gA.marchingUnits.some(function (u) { return u.factionId === 'kr'; }) || gA.dispatchQueues.some(function (q) { return q.factionId === 'kr'; }); }, 10000), '참가자 출병이 호스트에 닿음 (' + ((Date.now() - t5) / 1000).toFixed(2) + '초)');
+    } else ok(false, '보낼 땅을 찾음');
+    var c0 = gB.territories.filter(function (t) { return t.owner === 'kr'; }).length, a0 = gA.territories.filter(function (t) { return t.owner === 'kr'; }).length;
+    ok(Math.abs(c0 - a0) <= 2, '참가자와 호스트의 내 땅 수가 같음 (' + c0 + ' / ' + a0 + ')');
+    done(A);
+  })().catch(function (e) { ok(false, '오류 ' + (e && e.message)); done(); });
+  function done(A) {
+    try { if (A && A.__cbwwMP && A.__cbwwMP.api) A.__cbwwMP.api.closeRoom(true); } catch (e) {}
+    RES.textContent = fails ? '실패 ' + fails + '개' : '모두 통과';
+    document.title = RES.textContent;
+  }
+})();
+</script>
+</body></html>
