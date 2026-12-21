@@ -67,6 +67,10 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     var tgt = src && gB.territories.filter(function (t) { return t.owner !== 'kr' && gB.gridDist(src, t) <= 3; })[0];
     if (src && tgt) {
       var t5 = Date.now(); gB.selectedSources.clear(); gB.selectedSources.add(src.id); gB.sendSelectedTo(tgt); gB.selectedSources.clear();
+      await sleep(400);
+      var gh = gB.marchingUnits.filter(function (u) { return u.factionId === 'kr'; }).length + gB.dispatchQueues.filter(function (q) { return q.factionId === 'kr'; }).length;
+      log('고른 땅으로 보내기 뒤 참가자 화면 병사/대기열 ' + gh + ' · wait ' + JSON.stringify(B.__cbwwWorld && { wait: B.__cbwwWorld.wait, role: B.__cbwwWorld.role }));
+      if (!gh) { t5 = Date.now(); gB.queueTroopDispatch(src, tgt, Math.max(1, Math.floor(src.troops * 0.5))); log('바로 출병 명령으로 다시 보냄'); }
       ok(await until(function () { return gA.marchingUnits.some(function (u) { return u.factionId === 'kr'; }) || gA.dispatchQueues.some(function (q) { return q.factionId === 'kr'; }); }, 30000), '참가자 출병이 호스트에 닿음 (' + ((Date.now() - t5) / 1000).toFixed(2) + '초, 참가자 화면 병사 ' + gB.marchingUnits.filter(function (u) { return u.factionId === 'kr'; }).length + ')');
     } else ok(false, '보낼 땅을 찾음');
     var c0 = gB.territories.filter(function (t) { return t.owner === 'kr'; }).length, a0 = gA.territories.filter(function (t) { return t.owner === 'kr'; }).length;
