@@ -1617,6 +1617,12 @@
         .ord-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%; }
         .ord-row .ord-lab { font-size: 13px; color: rgba(255,255,255,0.7); margin-right: 2px; }
         .ord-row .ord-num { min-width: 56px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+        /* 12-21: 창과 목록은 손가락으로 위아래로 내릴 수 있게 (게임 화면은 그대로 끌기와 확대) */
+        .modal-overlay, .modal-overlay *, .sb-scroll, .sb-scroll *, .room-list, .room-list *, .player-list, .player-list *, .country-grid, .country-grid *, #top10-list, #top10-list * { touch-action: pan-y; }
+        .modal-overlay button, .modal-overlay input, .modal-overlay select, .sb-scroll button, .country-grid .country-option { touch-action: pan-y; }
+        .modal-overlay input[type=range], .sb-scroll input[type=range] { touch-action: none; }
+        .modal-card, .country-grid, .room-list, .player-list, .sb-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     </style>
 <style>.ic{display:block;pointer-events:none}.btn-icon .ic{margin:auto}.skill-ic{display:flex;justify-content:center;color:#f5c518}.skill-ic .ic{width:20px;height:20px}.gold-ic{display:inline-flex;color:#f5c518}.gold-ic .ic{width:18px;height:18px}</style>
 </head>
