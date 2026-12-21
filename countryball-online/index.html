@@ -4071,7 +4071,7 @@ class CountryBallsGame {
                 this.destPick = false; this.selectedSources.clear(); this.selectedTargets.clear();
                 this.isDragging = true; this.dragMoved = true; this.__aim = false;
                 this.pointerDownScreen = screenPos; this.dragTargetNode = null;
-                if (h0.owner === this.playerCountryId && h0.troops >= 2) this.selectedSources.add(h0.id);
+                if (h0.owner === this.playerCountryId && (h0.troops >= 2 || (h0.isSpecOpsBase && h0.troops >= 1))) this.selectedSources.add(h0.id);
             }
             if (!this.isDragging && !this.isPanning) return;
             if (e.cancelable) e.preventDefault();
@@ -4097,7 +4097,7 @@ class CountryBallsGame {
                     this.__aim = true;
                     this.selectedTargets.add(hover.id);
                     sfx.select();
-                } else if (!this.__aim && hover.owner === this.playerCountryId && this.selectedTargets.size === 0 && !this.selectedSources.has(hover.id) && hover.troops >= 2) {
+                } else if (!this.__aim && hover.owner === this.playerCountryId && this.selectedTargets.size === 0 && !this.selectedSources.has(hover.id) && (hover.troops >= 2 || (hover.isSpecOpsBase && hover.troops >= 1))) {
                     this.selectedSources.add(hover.id);
                     sfx.select();
                 } else if (this.selectedTargets.size > 0 && !this.selectedSources.has(hover.id) && hover.owner !== this.playerCountryId) {
@@ -6613,6 +6613,23 @@ if (document.readyState === 'loading') {
     var ids = Array.from(this.selectedSources), sent = 0, cap = 0, sea = 0, few = 0;
     var heli = 0, chainN = 0, stayN = 0;
     if (!tgts.length) return 0;
+    // 고른 곳마다 받은 병력. 아직 덜 받은 곳부터 채워서, 고른 곳이 빠지지 않게 해요
+    var got = {};
+    tgts.forEach(function (t) { got[t.id] = 0; });
+    function least(list) {
+      return list.map(function (t, i) { return { t: t, i: i }; })
+        .sort(function (x, y) { return (got[x.t.id] - got[y.t.id]) || (x.i - y.i); })
+        .map(function (x) { return x.t; });
+    }
+    // 닿는 곳이 적은 땅부터 보내요 (멀리까지 닿는 땅이 남은 곳을 채워요)
+    var reach = {};
+    ids.forEach(function (id) {
+      var s = T[id]; if (!s || s.owner !== me) return;
+      reach[id] = tgts.filter(function (t) { return t.id !== s.id && !(self.rangeRule && self.rangeRule(s, t)); }).length;
+    });
+    ids = ids.map(function (id, i) { return { id: id, i: i }; })
+      .sort(function (x, y) { return ((reach[x.id] || 0) - (reach[y.id] || 0)) || (x.i - y.i); })
+      .map(function (x) { return x.id; });
     ids.forEach(function (id) {
       var s = T[id];
       if (!s || s.owner !== me) return;
@@ -6629,16 +6646,30 @@ if (document.readyState === 'loading') {
       if (s.troops < (hi || s.isSpecOpsBase ? 1 : 2)) { few++; return; }
       if (hi) {
         var pk = self.sfSendCount(s);
-        if (self.sendChain(s, ok, pk)) { sent++; heli++; if (pk) stayN++; else if (ok.length > 1) chainN++; }
+        // 정한 수가 고른 곳보다 적으면, 아직 아무도 안 간 곳부터 가요
+        var lst = pk >= 1 && pk < ok.length ? least(ok).slice(0, pk) : ok;
+        var pl0 = pk >= 1 && self.chainPlan ? self.chainPlan(s, lst, pk) : null;
+        if (self.sendChain(s, lst, pk)) {
+          sent++; heli++;
+          if (pk) { stayN++; if (pl0 && pl0.parts) pl0.parts.forEach(function (p) { got[p.t.id] += p.k; }); else lst.forEach(function (t) { got[t.id] += 1; }); }
+          else { if (ok.length > 1) chainN++; ok.forEach(function (t) { got[t.id] += 1; }); }
+        }
         return;
       }
+      var all = Math.floor(s.troops);
+      var picked = s.isSpecOpsBase && self.__sfPick && self.__sfPick[s.id] != null;
       var n = s.isSpecOpsBase && self.sfSendCount ? self.sfSendCount(s) : Math.max(1, Math.floor(s.troops * self.sendRatio));
-      var U = n;
-      var base = Math.floor(U / ok.length), rem = U % ok.length, did = false;
-      ok.forEach(function (t) {
-        var k = base + (rem > 0 ? 1 : 0); if (rem > 0) rem--;
-        if (k >= 1) { self.queueTroopDispatch(s, t, k); did = true; }
-      });
+      // 비율대로 보내면 고른 곳 수보다 적을 때: 고른 곳마다 1명씩은 가도록 늘려요 (일반 땅은 1명을 남겨요)
+      if (!picked && n < ok.length) n = Math.max(n, Math.min(ok.length, s.isSpecOpsBase ? all : all - 1));
+      n = Math.min(n, all);
+      var ord = least(ok), m = Math.min(ord.length, n), did = false;
+      if (m >= 1) {
+        var base = Math.floor(n / m), rem = n - base * m;
+        for (var i = 0; i < m; i++) {
+          var k = base + (i < rem ? 1 : 0);
+          if (k >= 1) { self.queueTroopDispatch(s, ord[i], k); got[ord[i].id] += k; did = true; }
+        }
+      }
       if (did) { sent++; if (s.isSpecOpsBase) heli++; }
     });
     this.selectedSources.clear(); this.selectedTargets.clear();
@@ -6647,6 +6678,8 @@ if (document.readyState === 'loading') {
     if (cap) why.push(cap + '곳은 적 수도와 3칸보다 멀어요');
     if (sea) why.push(sea + '곳은 공격하기에 5칸보다 멀어요');
     if (few) why.push(few + '곳은 보낼 병력이 모자라요');
+    var miss = tgts.filter(function (t) { return !got[t.id]; }).length;
+    if (sent && miss) why.push('고른 곳 중 ' + miss + '곳에는 닿는 땅이나 병력이 없어서 못 갔어요');
     if (sent) {
       try { sfx.dispatch(); } catch (e) {}
       var one = tgts[0];
@@ -7679,21 +7712,40 @@ if (document.readyState === 'loading') {
     this.showToast(nm(o) + '가 끝 땅을 모두 차지해서 세상 전체가 ' + nm(o) + ' 땅이 됐어요.');
   };
   // 호스트나 혼자 하기에서만 판정해요 (참가자는 호스트가 보낸 땅 주인을 그대로 봐요)
+  // 세상 전체를 차지해도 게임은 끝나지 않아요 (12-21). 땅을 모두 잃은 나라만 탈락해요
   function judge(g) {
-    if (!g.isRunning || g.gameOver || g.mpRole === 'client' || g.__edgeWin) return;
+    if (!g.isRunning || g.gameOver || g.mpRole === 'client') return;
     if (!g.edgeOn()) return;
-    var L = g.__edgeL, T = g.territories, o = T[L[0]].owner;
-    if (o === 'neutral') return;
-    for (var i = 1; i < L.length; i++) if (T[L[i]].owner !== o) return;
-    g.takeWholeWorld(o);
-    var solo = !g.mpRole || g.mpRole === 'solo';
-    if (solo) {
-      var win = o === g.playerCountryId;
-      try { g.triggerEndGame(win); } catch (e) {}
-      var d = $('end-desc');
-      if (d) d.textContent = win ? '끝 땅을 모두 차지해서 세상 전체가 내 땅이 됐어요.' : nm(o) + '가 끝 땅을 모두 차지해서 세상 전체를 가져갔어요.';
+    var L = g.__edgeL, T = g.territories, o = T[L[0]].owner, i;
+    if (g.__edgeWin) {
+      // 끝 땅을 다른 나라가 다시 가져가면, 다음에 끝 땅을 모두 차지한 나라가 또 세상 전체를 가져가요
+      for (i = 0; i < L.length; i++) if (T[L[i]].owner !== g.__edgeWin) { g.__edgeWin = null; break; }
+      return;
     }
+    if (o === 'neutral') return;
+    for (i = 1; i < L.length; i++) if (T[L[i]].owner !== o) return;
+    g.takeWholeWorld(o);
   }
+  // 혼자 하기: 땅을 모두 잃으면 끝나고, 세상을 모두 차지하면 알려 주기만 하고 계속해요
+  var ce0 = P.checkEndCondition;
+  P.checkEndCondition = function () {
+    if (this.mpRole && this.mpRole !== 'solo') return ce0.apply(this, arguments);
+    var me = this.playerCountryId, T = this.territories, mine = 0, hostile = 0, i;
+    for (i = 0; i < T.length; i++) {
+      var w = T[i].owner;
+      if (w === me) mine++;
+      else if (w !== 'neutral' && !this.areAllied(w, me)) hostile++;
+    }
+    if (!mine) {
+      var walk = false;
+      for (i = 0; i < this.marchingUnits.length; i++) if (this.marchingUnits[i].factionId === me) { walk = true; break; }
+      if (!walk && T.length > 0) this.triggerEndGame(false);
+      return;
+    }
+    var all = this.worldGen && this.worldGen.unspawnedPool.length === 0 && T.length > 20 && hostile === 0;
+    if (all && !this.__allMine) { this.__allMine = true; this.showToast('세계를 모두 차지했어요. 게임은 계속돼요.'); }
+    else if (!all) this.__allMine = false;
+  };
   var up0 = P.update;
   P.update = function (dt) {
     var r = up0.apply(this, arguments);
@@ -7702,7 +7754,7 @@ if (document.readyState === 'loading') {
     return r;
   };
   var sg0 = P.startMatch;
-  if (sg0) P.startMatch = function () { this.__edgeWin = null; this.__edgeN = -1; return sg0.apply(this, arguments); };
+  if (sg0) P.startMatch = function () { this.__edgeWin = null; this.__edgeN = -1; this.__allMine = false; return sg0.apply(this, arguments); };
 
   // 끝 땅은 금색 점선 테두리로 보여요
   var dm0 = P.drawDockMarks;
@@ -7933,7 +7985,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.20-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.21-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9765,7 +9817,7 @@ if (document.readyState === 'loading') {
     var hum = humansOf(h);
     if (!hum.length) return;
     shareReset(); RL.ban = new Map();
-    W.role = 'host'; W.round = r.round; W.base = new Map(); W.fx = []; W.st = {}; W.toasts = {}; W.uid = 0; W.endAt = 0; W.statAt = 0; W.ready = false;
+    W.role = 'host'; W.round = r.round; W.base = new Map(); W.fx = []; W.st = {}; W.toasts = {}; W.uid = 0; W.endAt = 0; W.winSaid = false; W.statAt = 0; W.ready = false;
     W.view = {}; W.vbuf = null;
     W.byCid = {}; hum.forEach(function (x) { W.byCid[x.c] = x.pid; W.st[x.c] = { out: false, win: false, n: 0 }; });
     g.mpRole = 'host';
@@ -9888,11 +9940,16 @@ if (document.readyState === 'loading') {
       });
       if (changed || force) publish(); else publishLazy();
     }
-    if ((win || alive === 0) && !W.endAt) {
-      W.endAt = t + 4000;
+    // 세상을 모두 차지해도 경기는 계속돼요 (12-21). 모든 참가자가 탈락했을 때만 끝나요
+    if (win && !W.winSaid) {
+      W.winSaid = true;
       var who = [];
       Object.keys(W.st).forEach(function (c) { if (W.st[c].win) who.push(cName(c)); });
-      toast(win ? who.join(', ') + ' 승리! 곧 경기를 끝내고 최종 순위를 보여 줘요.' : '모든 참가자가 탈락했어요. 곧 최종 순위를 보여 줘요.');
+      toast(who.join(', ') + '가 세계를 모두 차지했어요. 경기는 계속돼요.');
+    }
+    if (alive === 0 && !W.endAt) {
+      W.endAt = t + 4000;
+      toast('모든 참가자가 탈락했어요. 곧 최종 순위를 보여 줘요.');
     }
     if (W.endAt && t >= W.endAt && h.room.status === 'playing') { W.endAt = 0; hostEnd(); }
   }
@@ -10356,8 +10413,8 @@ if (document.readyState === 'loading') {
     if (m.me) {
       var pg = 0; for (var gi = 0; gi < W.gp.length; gi++) pg += W.gp[gi].d;
       g.gold = Math.max(0, m.me[0] - pg); g.shieldTimer = m.me[1] / 10;
-      if (m.me[3] && !M.win) { M.win = true; try { g.triggerEndGame(true); } catch (e) {} }
-      else if (m.me[2] && !M.out && !M.win) { M.out = true; try { g.triggerEndGame(false); } catch (e) {} }
+      if (m.me[3] && !M.win) { M.win = true; toast('세계를 모두 차지했어요. 경기는 계속돼요.'); }
+      if (m.me[2] && !M.out) { M.out = true; try { g.triggerEndGame(false); } catch (e) {} }
     }
     (m.ts || []).forEach(function (s) { toast(s); });
     if ('ps' in m) g.isPausedByHost = !!m.ps; if (m.sp) g.gameSpeed = m.sp === 2 ? 2 : 1;
