@@ -1308,6 +1308,7 @@
         .hb-stat { display: flex; flex-direction: column; align-items: flex-end; }
         .hb-stat b { font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
         .hb-stat small { font-size: 11px; font-weight: 800; color: var(--gl-sub); }
+        .hb-stat.warn b { color: #ff9f0a; }
         .hb-status { flex: none; font-size: 13px; font-weight: 800; color: rgba(255, 255, 255, 0.8); padding: 0 6px; }
         .hb-main { flex: 1 0 auto; height: 0; min-height: 460px; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 12px; }
         .hb-panel { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
@@ -1866,6 +1867,7 @@
                 <div class="hb-stat"><b id="hb-big-count">0</b><small id="hb-big-max">/26 참가</small></div>
                 <div class="hb-stat"><b id="hb-timer">0:00</b><small>경기 시간</small></div>
                 <div class="hb-stat"><b id="hb-round">-</b><small>판</small></div>
+                <div class="hb-stat" title="연결 서버(Firestore)는 하루 저장 2만 번까지 무료예요. 서버를 거치는 사람이 많으면 화면 갱신을 늦춰서 아껴요."><b id="hb-usage">적음</b><small id="hb-usage-sub">서버 사용량</small></div>
             </div>
         </div>
         <div class="hb-status" id="host-board-status"></div>
@@ -8108,7 +8110,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.21-10';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.22-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9286,7 +9288,8 @@ if (document.readyState === 'loading') {
                 var isVw = o.t === 'Q' && o.a === 'vw';
                 if (!direct && (isVw || (o.t === 'S' && M.room && M.room.status === 'playing') || (o.t === 'G' && !o.now && !(o.g && (o.g.out || o.g.win))))) {
                   var t = isVw ? 'vw' : o.t; lazy[t] = o;
-                  if (!lazyT[t]) lazyT[t] = setTimeout(function () { lazyT[t] = null; var x = lazy[t]; lazy[t] = null; lastSent[t] = now(); if (x) raw(x); }, Math.max(0, (lastSent[t] || 0) + (t === 'vw' ? 10000 : 12000) - now()));
+                  var slow = Math.max(1, Math.min(3, +window.__cbwwFsSlow || 1));
+                  if (!lazyT[t]) lazyT[t] = setTimeout(function () { lazyT[t] = null; var x = lazy[t]; lazy[t] = null; lastSent[t] = now(); if (x) raw(x); }, Math.max(0, (lastSent[t] || 0) + (t === 'vw' ? 10000 : 12000) * slow - now()));
                   return;
                 }
                 if (o.t === 'H' && !direct) { if (now() - lastH < 30000) return; lastH = now(); }
@@ -9554,7 +9557,11 @@ if (document.readyState === 'loading') {
   // - 바로 연결이 안 되는 망에서만 게임 데이터를 Firestore 로 날라요. 이때는 묶어서 드물게 보내요(무료 사용량 아끼기).
   // - Firestore 를 쓸 수 없으면(규칙, 하루 사용량, 응답 없음) PeerJS 로 바꿔요. PeerJS 서버는 데이터를 대신 날라 주지 않아서,
   //   이때는 기기끼리 바로 연결되는 망에서만 같이 할 수 있어요.
+  // 최근 1분 동안 이 기기가 Firestore 에 저장한 횟수 (호스트 보드의 사용량 표시와 자동 아끼기에 써요)
+  var FSR = [];
+  window.__cbwwFsRate = function () { var t = now() - 60000; while (FSR.length && FSR[0] < t) FSR.shift(); return FSR.length; };
   function fsWrites(add) {
+    if (add) { for (var i = 0; i < add; i++) FSR.push(now()); if (FSR.length > 5000) FSR.splice(0, FSR.length - 5000); }
     try {
       var k = 'cbww_fsw', d = new Date().toISOString().slice(0, 10), v = JSON.parse(localStorage.getItem(k) || '{}');
       if (v.d !== d) v = { d: d, n: 0 };
@@ -9891,7 +9898,26 @@ if (document.readyState === 'loading') {
     var st = r.status === 'playing' ? shareStatus() : null;
     if (st) txt += ' 지금 도우미 ' + st.helpers + '명이 ' + st.via + '명에게 전하고, 호스트가 ' + st.direct + '명에게 바로 보내요' + (st.fb ? ', 서버를 거치는 사람 ' + st.fb + '명' : '') + '.';
     var nt = $('hb-sh-note'); if (nt.textContent !== txt) nt.textContent = txt;
+    hbUsage();
   }
+  // 호스트 보드: 연결 서버 사용량 (Firestore 는 하루 저장 2만 번까지 무료)
+  function hbUsage() {
+    var el = $('hb-usage'), sm = $('hb-usage-sub'); if (!el) return;
+    var md = (window.__cbwwNetMode && window.__cbwwNetMode()) || {}, fr = window.__cbwwFsRoom ? window.__cbwwFsRoom() : { rate: 0, slow: 1 };
+    var v, s, warn = false;
+    if (md.net === 'rt') { v = '빠름'; s = '빠른 연결 서버'; }
+    else if (md.net === 'peer') { v = '예비'; s = '예비 연결'; }
+    else {
+      var used = (md.writes || 0) * 2, left = Math.max(0, 20000 - used), rate = fr.rate || 0;
+      v = rate ? Math.round(rate) + '/분' : '적음';
+      if (rate > 20) { var mins = Math.floor(left / rate); s = '이대로 약 ' + (mins >= 120 ? Math.floor(mins / 60) + '시간' : mins + '분') + (fr.slow > 1.05 ? ' · 아끼는 중' : ''); warn = mins < 60; }
+      else s = '서버 사용량';
+    }
+    if (el.textContent !== v) el.textContent = v;
+    if (sm.textContent !== s) sm.textContent = s;
+    el.parentNode.classList.toggle('warn', warn);
+  }
+  setInterval(function () { if (M.isHost && M.room) hbUsage(); }, 5000);
   function hbClock() {
     var r = M.room, el = $('hb-timer'); if (!el) return;
     if (!r || !r.startedAt || r.status === 'lobby') { el.textContent = '0:00'; return; }
@@ -10494,10 +10520,24 @@ if (document.readyState === 'loading') {
   var DIRECT_GAP = 200;
   // 사람이 많을수록 조금씩 간격을 늘려 호스트 기기가 버티게 해요 (5명까지 0.2초, 26명 0.35초)
   function directGap(h) { var n = 0; h.pc.forEach(function (c) { if (c) n++; }); return n <= 5 ? DIRECT_GAP : Math.min(350, DIRECT_GAP + (n - 5) * 7); }
+  // Firestore 하루 무료 저장 2만 번을 수업 시간 동안 나눠 쓰도록, 방 전체가 1분에 약 120번 안쪽으로 저장하게 맞춰요
+  var FS_BUDGET = +window.__CBWW_FSBUDGET || 120;
+  function fsBudget() {
+    var h = H(); if (!h || W.role !== 'host') { W.fsSlow = 1; window.__cbwwFsSlow = 1; return; }
+    var est = fsRoomRate();
+    var s = W.fsSlow || 1;
+    if (est > FS_BUDGET) s = Math.min(3, s * 1.3); else if (est < FS_BUDGET * 0.6) s = Math.max(1, s / 1.2);
+    W.fsSlow = s; window.__cbwwFsSlow = s;
+  }
+  // 방 전체 저장 횟수 어림: 호스트가 보낸 만큼 참가자도 거의 비슷하게 보내요
+  function fsRoomRate() { var r = window.__cbwwFsRate ? window.__cbwwFsRate() : 0; return r * 2; }
+  setInterval(fsBudget, 10000);
+  window.__cbwwFsRoom = function () { return { rate: fsRoomRate(), slow: W.fsSlow || 1 }; };
   function fbGap(h) {
     var n = 0; h.pc.forEach(function (c, pid) { var p = h.players.get(pid); if (c && p && p.c && c.direct === false && !c.cheap) n++; });
     // 서버를 거치는 사람이 많을수록 간격을 늘려 무료 사용량 안에 머물러요. 몇 명이든 호스트가 1초에 1.5번쯤만 저장해요 (12-21)
-    return Math.max(1000, n * 600);
+    // 사용량이 많으면 더 늦춰요 (fsBudget 이 10초마다 정해요)
+    return Math.max(1000, n * 600) * (W.fsSlow || 1);
   }
   function kickSend(pid) {
     W.kick[pid] = true;
