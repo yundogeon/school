@@ -61,7 +61,7 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     var t4 = Date.now();
     if (!ok(await until(function () { var g = B.game; return B.__cbwwMP.inMatch && !g.__mpWait && g.territories.length > 100 && g.playerCountryId === 'kr'; }, 60000), '경기가 시작되고 참가자가 세상을 받음 (' + ((Date.now() - t4) / 1000).toFixed(1) + '초)')) return done();
     var H = A.__cbwwMP.H, link = null; H.pc.forEach(function (c) { link = c; });
-    log('호스트-참가자 연결: ' + (link ? (link.direct === false ? (link.relay ? 'PeerJS 서버 경유' : '연결 서버 경유') : '바로 연결') : '없음'));
+    log('호스트-참가자 연결: ' + (link ? (link.direct === false ? (link.relay ? 'PeerJS 서버 경유' : link.cheap ? '빠른 연결 서버 경유' : '연결 서버 경유') : '바로 연결') : '없음'));
     var gB = B.game, gA = A.game;
     var src = gB.territories.filter(function (t) { return t.owner === 'kr' && t.troops > 4 && !t.isSpecOpsBase; }).sort(function (a, b) { return b.troops - a.troops; })[0];
     var tgt = src && gB.territories.filter(function (t) { return t.owner !== 'kr' && gB.gridDist(src, t) <= 3; })[0];
@@ -75,6 +75,26 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     } else ok(false, '보낼 땅을 찾음');
     var c0 = gB.territories.filter(function (t) { return t.owner === 'kr'; }).length, a0 = gA.territories.filter(function (t) { return t.owner === 'kr'; }).length;
     ok(Math.abs(c0 - a0) <= 2, '참가자와 호스트의 내 땅 수가 같음 (' + c0 + ' / ' + a0 + ')');
+    // 출병을 여러 번 보내서 호스트에 닿는 시간을 재요 (?n=횟수, 기본 8번)
+    var N = +((location.search.match(/[?&]n=(\d+)/) || [])[1]) || 8, got = 0, times = [];
+    var oq = gA.queueTroopDispatch; gA.queueTroopDispatch = function (s2) { if (s2 && s2.owner === 'kr') got++; return oq.apply(this, arguments); };
+    for (var i = 0; i < N; i++) {
+      await sleep(2500);
+      var mine = gB.territories.filter(function (t) { return t.owner === 'kr' && t.troops > 3 && !t.isSpecOpsBase; });
+      var s1 = mine[i % Math.max(1, mine.length)], t1 = s1 && gB.territories.filter(function (t) { return gB.gridDist(s1, t) <= 2 && t !== s1; })[0];
+      if (!s1 || !t1) continue;
+      var g0 = got, tq = Date.now();
+      gB.selectedSources.clear(); gB.selectedSources.add(s1.id); gB.sendSelectedTo(t1); gB.selectedSources.clear();
+      if (await until(function () { return got > g0; }, 10000)) times.push(Date.now() - tq); else times.push(-1);
+    }
+    var okT = times.filter(function (x) { return x >= 0; }), avg = okT.length ? Math.round(okT.reduce(function (a2, b2) { return a2 + b2; }, 0) / okT.length) : 0;
+    ok(okT.length === times.length && okT.length > 0, '출병 ' + times.length + '번이 모두 호스트에 닿음 (평균 ' + avg + 'ms, 가장 빠름 ' + Math.min.apply(null, okT) + 'ms, 가장 느림 ' + Math.max.apply(null, okT) + 'ms)');
+    await sleep(4000);
+    var c1 = gB.territories.filter(function (t) { return t.owner === 'kr'; }).length, a1 = gA.territories.filter(function (t) { return t.owner === 'kr'; }).length;
+    ok(Math.abs(c1 - a1) <= 2, '1분쯤 뒤에도 내 땅 수가 같음 (' + c1 + ' / ' + a1 + ')');
+    var diff = 0; gA.territories.forEach(function (t, k) { var u = gB.territories[k]; if (u && u.owner !== t.owner) diff++; });
+    ok(diff <= gA.territories.length * 0.01, '두 화면의 땅 주인이 거의 같음 (다른 땅 ' + diff + '개 / ' + gA.territories.length + '개)');
+    log('연결 방식 끝까지: ' + (link && link.cheap ? '빠른 연결 서버 경유' : link && link.direct ? '바로 연결' : '연결 서버 경유') + ' · 이 기기 Firestore 저장 ' + JSON.stringify(A.__cbwwNetMode && A.__cbwwNetMode().writes));
     done(A);
   })().catch(function (e) { ok(false, '오류 ' + (e && e.message)); done(); });
   function done(A) {
