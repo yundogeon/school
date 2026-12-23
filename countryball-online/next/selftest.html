@@ -78,8 +78,11 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     // 출병을 여러 번 보내서 호스트에 닿는 시간을 재요 (?n=횟수, 기본 8번)
     var N = +((location.search.match(/[?&]n=(\d+)/) || [])[1]) || 8, got = 0, times = [];
     var oq = gA.queueTroopDispatch; gA.queueTroopDispatch = function (s2) { if (s2 && s2.owner === 'kr') got++; return oq.apply(this, arguments); };
+    function rts(w, tag) { var x = w.__cbwwRtStats; if (!x) return tag + ' 통계 없음'; var p = 0; for (var k in x.pend) p += x.pend[k]; return tag + ' 보냄 ' + x.sent + '개 ' + Math.round(x.sentB / 1024) + 'KB, 밀림 ' + p + ', 받음 ' + x.recv + '개 ' + Math.round(x.recvB / 1024) + 'KB, 풀기 대기 ' + x.chainQ + ', 답 ' + x.ackMs + 'ms, 오류 ' + x.err + '/' + x.zerr + (w.__cbwwWorld && w.__cbwwWorld.busySkip ? ', 건너뜀 ' + w.__cbwwWorld.busySkip : ''); }
+    log(rts(A, '호스트') + ' | ' + rts(B, '참가자'));
     for (var i = 0; i < N; i++) {
       await sleep(2500);
+      if (i % 3 === 2) log(rts(A, '호스트') + ' | ' + rts(B, '참가자'));
       var mine = gB.territories.filter(function (t) { return t.owner === 'kr' && t.troops > 3 && !t.isSpecOpsBase; });
       var s1 = mine[i % Math.max(1, mine.length)], t1 = s1 && gB.territories.filter(function (t) { return gB.gridDist(s1, t) <= 2 && t !== s1; })[0];
       if (!s1 || !t1) continue;
@@ -94,6 +97,7 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     ok(Math.abs(c1 - a1) <= 2, '1분쯤 뒤에도 내 땅 수가 같음 (' + c1 + ' / ' + a1 + ')');
     var diff = 0; gA.territories.forEach(function (t, k) { var u = gB.territories[k]; if (u && u.owner !== t.owner) diff++; });
     ok(diff <= gA.territories.length * 0.01, '두 화면의 땅 주인이 거의 같음 (다른 땅 ' + diff + '개 / ' + gA.territories.length + '개)');
+    log(rts(A, '호스트') + ' | ' + rts(B, '참가자'));
     log('연결 방식 끝까지: ' + (link && link.cheap ? '빠른 연결 서버 경유' : link && link.direct ? '바로 연결' : '연결 서버 경유') + ' · 이 기기 Firestore 저장 ' + JSON.stringify(A.__cbwwNetMode && A.__cbwwNetMode().writes));
     done(A);
   })().catch(function (e) { ok(false, '오류 ' + (e && e.message)); done(); });

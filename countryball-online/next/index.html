@@ -9177,7 +9177,7 @@ if (document.readyState === 'loading') {
     var pre = 'cbo/';
     function rf(p) { return D.ref(db, pre + p); }
     function tnow() { return Date.now() + off.v; }
-    var disc = {}, sq = {};
+    var disc = {}, sq = {}, ST = window.__cbwwRtStats = { sent: 0, sentB: 0, pend: {}, recv: 0, recvB: 0, recvAt: 0, chainQ: 0, ackMs: 0, err: 0, zerr: 0 };
     return {
       kind: 'rt', now: tnow,
       ready: function () { return Promise.resolve(); },
@@ -9196,19 +9196,24 @@ if (document.readyState === 'loading') {
       // 압축은 시간이 걸려서, 같은 상대에게 보내는 메시지는 보낸 순서대로 줄을 세워요 (서버 답은 기다리지 않아요)
       send: function (dst, m) {
         m = JSON.parse(JSON.stringify(m));
+        ST.pend[dst] = (ST.pend[dst] || 0) + 1;
+        var t0 = Date.now();
         var w = (sq[dst] || Promise.resolve()).then(function () {
           return ZOK && m.d && m.d.length > 1500 ? zipS(m.d).then(function (z) { m.d = z; }, function () {}) : null;
-        }).then(function () { return { r: D.push(rf('in/' + dst), m) }; });
+        }).then(function () { ST.sent++; ST.sentB += (m.d || '').length; return { r: D.push(rf('in/' + dst), m) }; });
         sq[dst] = w.catch(function () {});
-        return w.then(function (x) { return x.r; });
+        return w.then(function (x) { return x.r; }).then(function (v) { ST.pend[dst]--; ST.ackMs = Date.now() - t0; return v; }, function (e) { ST.pend[dst]--; ST.err++; throw e; });
       },
+      // 서버가 아직 받았다고 답하지 않은 메시지 수 (많으면 보내는 쪽이 천천히 보내요)
+      pending: function (dst) { return ST.pend[dst] || 0; },
       listen: function (me, cb, err) {
         var r = rf('in/' + me), chain = Promise.resolve();
         try { D.onDisconnect(r).remove(); } catch (e) {}
         return D.onChildAdded(r, function (sn) {
           var v = sn.val(); D.remove(sn.ref).catch(function () {});
+          ST.recv++; ST.recvB += v && v.d ? v.d.length : 0; ST.recvAt = Date.now(); ST.chainQ++;
           // 압축을 푸는 동안에도 보낸 순서를 지켜요
-          chain = chain.then(function () { return v && typeof v.d === 'string' && v.d.slice(0, 2) === 'z:' ? unzipS(v.d).then(function (t) { v.d = t; }, function () { v.d = ''; }) : null; }).then(function () { cb([v]); });
+          chain = chain.then(function () { return v && typeof v.d === 'string' && v.d.slice(0, 2) === 'z:' ? unzipS(v.d).then(function (t) { v.d = t; }, function () { v.d = ''; ST.zerr++; }) : null; }).then(function () { ST.chainQ--; try { cb([v]); } catch (e) {} });
         }, err);
       },
       purge: function (me) { return D.remove(rf('in/' + me)).catch(function () {}); },
@@ -9281,6 +9286,8 @@ if (document.readyState === 'loading') {
               get direct() { return !!(dc && dc.readyState === 'open'); },
               // 빠른 연결 서버(rt)는 저장 횟수 제한이 없어서 아껴 보낼 필요가 없어요
               get cheap() { return !!(dc && dc.readyState === 'open') || bOf(dst).kind === 'rt'; },
+              // 빠른 연결 서버에 보낸 것이 아직 많이 밀려 있으면 바빠요
+              get busy() { var b = bOf(dst); return !(dc && dc.readyState === 'open') && !!b.pending && b.pending(dst) > 3; },
               send: function (o) {
                 if (closed || !o) return;
                 var direct = !!(dc && dc.readyState === 'open') || bOf(dst).kind === 'rt';
@@ -10585,8 +10592,10 @@ if (document.readyState === 'loading') {
       var direct = c.direct !== false, cheap = direct || !!c.cheap;
       // 처음 세상을 보낼 때는 바로 연결이 열리기를 3초까지 기다려요 (같은 와이파이면 보통 1초 안에 열려요)
       if (!B && !cheap) { if (!c.__seenAt) c.__seenAt = t; if (t - c.__seenAt < 3000) return; }
+      // 빠른 연결 서버로 보낸 것이 아직 밀려 있으면 이번에는 건너뛰어요 (줄이 계속 길어지지 않게)
+      if (B && !direct && c.busy) { W.busySkip = (W.busySkip || 0) + 1; return; }
       if (B) {
-        // 빠른 연결 서버(rt)를 거치면 0.3초마다, Firestore 를 거치면 드물게 보내요
+        // 빠른 연결 서버(rt)를 거치면 0.7초마다, Firestore 를 거치면 드물게 보내요
         var gap = direct ? DG : cheap ? Math.max(DG, 700) : FG;
         if (W.kick[pid]) gap = direct ? 40 : cheap ? 60 : 900;
         if (t - B.at < gap) return;
