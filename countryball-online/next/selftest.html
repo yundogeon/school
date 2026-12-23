@@ -96,10 +96,16 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     var okT = times.filter(function (x) { return x >= 0; }), avg = okT.length ? Math.round(okT.reduce(function (a2, b2) { return a2 + b2; }, 0) / okT.length) : 0;
     ok(okT.length === times.length && okT.length > 0, '출병 ' + times.length + '번이 모두 호스트에 닿음 (평균 ' + avg + 'ms, 가장 빠름 ' + Math.min.apply(null, okT) + 'ms, 가장 느림 ' + Math.max.apply(null, okT) + 'ms)');
     await sleep(4000);
+    // 늦게 오는 화면 때문에 차이가 나는지 보려고, 호스트가 잠깐 멈춘 뒤 다시 비교해요
+    var dl = 0; gA.territories.forEach(function (t, k) { var u = gB.territories[k]; if (u && u.owner !== t.owner) dl++; });
+    log('멈추기 전 다른 땅 ' + dl + '개 (참가자 화면이 늦게 바뀌는 만큼)');
+    var pb = dA.getElementById('hb-btn-pause');
+    if (pb) { click(pb); await until(function () { return gB.isPausedByHost; }, 20000); await sleep(6000); }
     var c1 = gB.territories.filter(function (t) { return t.owner === 'kr'; }).length, a1 = gA.territories.filter(function (t) { return t.owner === 'kr'; }).length;
-    ok(Math.abs(c1 - a1) <= 2, '1분쯤 뒤에도 내 땅 수가 같음 (' + c1 + ' / ' + a1 + ')');
+    ok(Math.abs(c1 - a1) <= 2, '호스트가 멈춘 뒤 내 땅 수가 같음 (' + c1 + ' / ' + a1 + ')');
     var diff = 0; gA.territories.forEach(function (t, k) { var u = gB.territories[k]; if (u && u.owner !== t.owner) diff++; });
     ok(diff <= gA.territories.length * 0.01, '두 화면의 땅 주인이 거의 같음 (다른 땅 ' + diff + '개 / ' + gA.territories.length + '개)');
+    if (pb && gA.isPausedByHost) click(pb);
     log(rts(A, '호스트') + ' | ' + rts(B, '참가자'));
     log('연결 방식 끝까지: ' + (link && link.cheap ? '빠른 연결 서버 경유' : link && link.direct ? '바로 연결' : '연결 서버 경유') + ' · 이 기기 Firestore 저장 ' + JSON.stringify(A.__cbwwNetMode && A.__cbwwNetMode().writes));
     done(A);
