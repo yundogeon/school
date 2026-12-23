@@ -8110,7 +8110,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.22-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.23-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -10612,8 +10612,11 @@ if (document.readyState === 'loading') {
       var tr = [], bt = B.t, vw = W.view[pid], myI = oIdx(p.c);
       // 화면 밖의 남의 땅은 병력 숫자만 바뀐 경우 가끔(약 2초마다)만 보내요
       var full = kf || isRel || !vw || (B.n % 10 === 0);
-      for (var a = 0; a < T.length; a++) {
-        var o = a * 6;
+      // 처음 세상을 나눠 보낼 때는 그 사람 땅을 맨 앞에 넣어요 (첫 조각만 와도 내 땅이 맞게 보여요)
+      var ORD = null;
+      if (kf && !direct) { ORD = []; for (var a0 = 0; a0 < T.length; a0++) if (V[a0 * 6] === myI) ORD.push(a0); for (a0 = 0; a0 < T.length; a0++) if (V[a0 * 6] !== myI) ORD.push(a0); }
+      for (var ai = 0; ai < T.length; ai++) {
+        var a = ORD ? ORD[ai] : ai, o = a * 6;
         if (bt[o] === V[o] && bt[o + 1] === V[o + 1] && bt[o + 2] === V[o + 2] && bt[o + 3] === V[o + 3] && bt[o + 4] === V[o + 4] && bt[o + 5] === V[o + 5]) continue;
         if (!full && bt[o] === V[o] && bt[o + 2] === V[o + 2] && bt[o + 3] === V[o + 3] && bt[o + 4] === V[o + 4] && V[o] !== myI) {
           var xx = T[a].x, yy = T[a].y;
@@ -10938,6 +10941,11 @@ if (document.readyState === 'loading') {
     if (m.pc && m.pc !== g.playerCountryId) { g.__mergedAt = Date.now(); dipSwitch(g, m.pc); }
     if (m.rq) dipShow(m.rq);
     var tr = m.tr || [], owned = false, lost = false;
+    if (first) {
+      // 내 기기에서 미리 만든 시작 땅은 호스트 세상이 오면 지워요. 호스트 땅은 조각으로 나눠 와서, 아직 안 온 곳이 내 땅으로 남지 않게 해요 (12-23)
+      var inK = new Set(); for (var k0 = 0; k0 + 6 < tr.length; k0 += 7) inK.add(tr[k0]);
+      for (var k1 = 0; k1 < T.length; k1++) if (T[k1].owner === me && !inK.has(k1)) { T[k1].owner = 'neutral'; T[k1].isCapital = false; }
+    }
     if (m.ak) { var trSet = new Set(); for (var z = 0; z + 6 < tr.length; z += 7) trSet.add(tr[z]); onAck(g, m.ak, trSet); }
     for (var i = 0; i + 6 < tr.length; i += 7) {
       var t = T[tr[i]]; if (!t) continue;
@@ -12118,6 +12126,8 @@ if (document.readyState === 'loading') {
   function watchWorld(g) {
     var me = g.playerCountryId, ts = g.territories, owners = SB.owners;
     var lost = {}, won = 0, wonFrom = {};
+    // 같이 하기에서 호스트 세상을 기다리는 동안은 내 기기 땅과 비교하지 않아요 (잘못된 '빼앗겼어요' 막기)
+    if (g.__mpWait) { SB.owners = null; return; }
     if (!owners || owners.length !== ts.length) { SB.owners = ts.map(function (t) { return t.owner; }); return; }
     for (var i = 0; i < ts.length; i++) {
       var o = owners[i], n = ts[i].owner;

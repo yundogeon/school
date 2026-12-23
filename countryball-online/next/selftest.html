@@ -21,7 +21,7 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
   function log(m) { L.textContent += ((Date.now() - T0) / 1000).toFixed(1) + 's  ' + m + '\n'; }
   function ok(c, m) { log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; return c; }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  async function until(fn, ms) { var t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (e) {} await sleep(150); } return false; }
+  async function until(fn, ms, step) { var t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (e) {} await sleep(step || 150); } return false; }
   var qs = function (pid) { return './?pid=' + pid + (net ? '&net=' + net : ''); };
   var fa = document.getElementById('fa'), fb = document.getElementById('fb');
   fa.src = qs('hA' + tag); fb.src = qs('jB' + tag);
@@ -77,7 +77,9 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
     ok(Math.abs(c0 - a0) <= 2, '참가자와 호스트의 내 땅 수가 같음 (' + c0 + ' / ' + a0 + ')');
     // 출병을 여러 번 보내서 호스트에 닿는 시간을 재요 (?n=횟수, 기본 8번)
     var N = +((location.search.match(/[?&]n=(\d+)/) || [])[1]) || 8, got = 0, times = [];
-    var oq = gA.queueTroopDispatch; gA.queueTroopDispatch = function (s2) { if (s2 && s2.owner === 'kr') got++; return oq.apply(this, arguments); };
+    // 호스트에 새로 생긴 출병(대기열이나 행군)을 그 땅 번호로 찾아요
+    var seenQ = new WeakSet();
+    function hostHas(sid) { var hit = false; gA.dispatchQueues.forEach(function (q) { if (q.factionId === 'kr' && q.sourceId === sid && !seenQ.has(q)) hit = true; }); return hit; }
     function rts(w, tag) { var x = w.__cbwwRtStats; if (!x) return tag + ' 통계 없음'; var p = 0; for (var k in x.pend) p += x.pend[k]; return tag + ' 보냄 ' + x.sent + '개 ' + Math.round(x.sentB / 1024) + 'KB, 밀림 ' + p + ', 받음 ' + x.recv + '개 ' + Math.round(x.recvB / 1024) + 'KB, 풀기 대기 ' + x.chainQ + ', 답 ' + x.ackMs + 'ms, 오류 ' + x.err + '/' + x.zerr + (w.__cbwwWorld && w.__cbwwWorld.busySkip ? ', 건너뜀 ' + w.__cbwwWorld.busySkip : ''); }
     log(rts(A, '호스트') + ' | ' + rts(B, '참가자'));
     for (var i = 0; i < N; i++) {
@@ -86,9 +88,10 @@ iframe { flex: 1; height: 360px; border: 1px solid #cbd5e1; border-radius: 8px; 
       var mine = gB.territories.filter(function (t) { return t.owner === 'kr' && t.troops > 3 && !t.isSpecOpsBase; });
       var s1 = mine[i % Math.max(1, mine.length)], t1 = s1 && gB.territories.filter(function (t) { return gB.gridDist(s1, t) <= 2 && t !== s1; })[0];
       if (!s1 || !t1) continue;
-      var g0 = got, tq = Date.now();
+      gA.dispatchQueues.forEach(function (q) { seenQ.add(q); });
+      var tq = Date.now();
       gB.selectedSources.clear(); gB.selectedSources.add(s1.id); gB.sendSelectedTo(t1); gB.selectedSources.clear();
-      if (await until(function () { return got > g0; }, 10000)) times.push(Date.now() - tq); else times.push(-1);
+      if (await until(function () { return hostHas(s1.id); }, 10000, 50)) times.push(Date.now() - tq); else times.push(-1);
     }
     var okT = times.filter(function (x) { return x >= 0; }), avg = okT.length ? Math.round(okT.reduce(function (a2, b2) { return a2 + b2; }, 0) / okT.length) : 0;
     ok(okT.length === times.length && okT.length > 0, '출병 ' + times.length + '번이 모두 호스트에 닿음 (평균 ' + avg + 'ms, 가장 빠름 ' + Math.min.apply(null, okT) + 'ms, 가장 느림 ' + Math.max.apply(null, okT) + 'ms)');
