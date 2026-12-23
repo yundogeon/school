@@ -8110,7 +8110,7 @@ if (document.readyState === 'loading') {
    기기끼리 바로 연결해요 (PeerJS / WebRTC). 방 정보는 호스트 기기에만 있고, 다른 서버 저장소는 쓰지 않아요. */
 (function () {
   'use strict';
-  var VER = '2026.12.22-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
+  var VER = '2026.12.23-1';      // 호스트와 참가자의 게임 버전이 같아야 해요
   var MAX_PLAYERS = 26;
   var MAX_ROOMS = 12;             // 동시에 열 수 있는 방 수
   var SWAP_MS = 90000;            // 교환 신청은 90초 동안만
@@ -9177,7 +9177,7 @@ if (document.readyState === 'loading') {
     var pre = 'cbo/';
     function rf(p) { return D.ref(db, pre + p); }
     function tnow() { return Date.now() + off.v; }
-    var disc = {}, sq = {};
+    var disc = {}, sq = {}, ST = window.__cbwwRtStats = { sent: 0, sentB: 0, pend: {}, recv: 0, recvB: 0, recvAt: 0, chainQ: 0, ackMs: 0, err: 0, zerr: 0 };
     return {
       kind: 'rt', now: tnow,
       ready: function () { return Promise.resolve(); },
@@ -9196,19 +9196,24 @@ if (document.readyState === 'loading') {
       // 압축은 시간이 걸려서, 같은 상대에게 보내는 메시지는 보낸 순서대로 줄을 세워요 (서버 답은 기다리지 않아요)
       send: function (dst, m) {
         m = JSON.parse(JSON.stringify(m));
+        ST.pend[dst] = (ST.pend[dst] || 0) + 1;
+        var t0 = Date.now();
         var w = (sq[dst] || Promise.resolve()).then(function () {
           return ZOK && m.d && m.d.length > 1500 ? zipS(m.d).then(function (z) { m.d = z; }, function () {}) : null;
-        }).then(function () { return { r: D.push(rf('in/' + dst), m) }; });
+        }).then(function () { ST.sent++; ST.sentB += (m.d || '').length; return { r: D.push(rf('in/' + dst), m) }; });
         sq[dst] = w.catch(function () {});
-        return w.then(function (x) { return x.r; });
+        return w.then(function (x) { return x.r; }).then(function (v) { ST.pend[dst]--; ST.ackMs = Date.now() - t0; return v; }, function (e) { ST.pend[dst]--; ST.err++; throw e; });
       },
+      // 서버가 아직 받았다고 답하지 않은 메시지 수 (많으면 보내는 쪽이 천천히 보내요)
+      pending: function (dst) { return ST.pend[dst] || 0; },
       listen: function (me, cb, err) {
         var r = rf('in/' + me), chain = Promise.resolve();
         try { D.onDisconnect(r).remove(); } catch (e) {}
         return D.onChildAdded(r, function (sn) {
           var v = sn.val(); D.remove(sn.ref).catch(function () {});
+          ST.recv++; ST.recvB += v && v.d ? v.d.length : 0; ST.recvAt = Date.now(); ST.chainQ++;
           // 압축을 푸는 동안에도 보낸 순서를 지켜요
-          chain = chain.then(function () { return v && typeof v.d === 'string' && v.d.slice(0, 2) === 'z:' ? unzipS(v.d).then(function (t) { v.d = t; }, function () { v.d = ''; }) : null; }).then(function () { cb([v]); });
+          chain = chain.then(function () { return v && typeof v.d === 'string' && v.d.slice(0, 2) === 'z:' ? unzipS(v.d).then(function (t) { v.d = t; }, function () { v.d = ''; ST.zerr++; }) : null; }).then(function () { ST.chainQ--; try { cb([v]); } catch (e) {} });
         }, err);
       },
       purge: function (me) { return D.remove(rf('in/' + me)).catch(function () {}); },
@@ -9281,6 +9286,8 @@ if (document.readyState === 'loading') {
               get direct() { return !!(dc && dc.readyState === 'open'); },
               // 빠른 연결 서버(rt)는 저장 횟수 제한이 없어서 아껴 보낼 필요가 없어요
               get cheap() { return !!(dc && dc.readyState === 'open') || bOf(dst).kind === 'rt'; },
+              // 빠른 연결 서버에 보낸 것이 아직 많이 밀려 있으면 바빠요
+              get busy() { var b = bOf(dst); return !(dc && dc.readyState === 'open') && !!b.pending && b.pending(dst) > 3; },
               send: function (o) {
                 if (closed || !o) return;
                 var direct = !!(dc && dc.readyState === 'open') || bOf(dst).kind === 'rt';
@@ -10585,8 +10592,10 @@ if (document.readyState === 'loading') {
       var direct = c.direct !== false, cheap = direct || !!c.cheap;
       // 처음 세상을 보낼 때는 바로 연결이 열리기를 3초까지 기다려요 (같은 와이파이면 보통 1초 안에 열려요)
       if (!B && !cheap) { if (!c.__seenAt) c.__seenAt = t; if (t - c.__seenAt < 3000) return; }
+      // 빠른 연결 서버로 보낸 것이 아직 밀려 있으면 이번에는 건너뛰어요 (줄이 계속 길어지지 않게)
+      if (B && !direct && c.busy) { W.busySkip = (W.busySkip || 0) + 1; return; }
       if (B) {
-        // 빠른 연결 서버(rt)를 거치면 0.3초마다, Firestore 를 거치면 드물게 보내요
+        // 빠른 연결 서버(rt)를 거치면 0.7초마다, Firestore 를 거치면 드물게 보내요
         var gap = direct ? DG : cheap ? Math.max(DG, 700) : FG;
         if (W.kick[pid]) gap = direct ? 40 : cheap ? 60 : 900;
         if (t - B.at < gap) return;
@@ -10603,8 +10612,11 @@ if (document.readyState === 'loading') {
       var tr = [], bt = B.t, vw = W.view[pid], myI = oIdx(p.c);
       // 화면 밖의 남의 땅은 병력 숫자만 바뀐 경우 가끔(약 2초마다)만 보내요
       var full = kf || isRel || !vw || (B.n % 10 === 0);
-      for (var a = 0; a < T.length; a++) {
-        var o = a * 6;
+      // 처음 세상을 나눠 보낼 때는 그 사람 땅을 맨 앞에 넣어요 (첫 조각만 와도 내 땅이 맞게 보여요)
+      var ORD = null;
+      if (kf && !direct) { ORD = []; for (var a0 = 0; a0 < T.length; a0++) if (V[a0 * 6] === myI) ORD.push(a0); for (a0 = 0; a0 < T.length; a0++) if (V[a0 * 6] !== myI) ORD.push(a0); }
+      for (var ai = 0; ai < T.length; ai++) {
+        var a = ORD ? ORD[ai] : ai, o = a * 6;
         if (bt[o] === V[o] && bt[o + 1] === V[o + 1] && bt[o + 2] === V[o + 2] && bt[o + 3] === V[o + 3] && bt[o + 4] === V[o + 4] && bt[o + 5] === V[o + 5]) continue;
         if (!full && bt[o] === V[o] && bt[o + 2] === V[o + 2] && bt[o + 3] === V[o + 3] && bt[o + 4] === V[o + 4] && V[o] !== myI) {
           var xx = T[a].x, yy = T[a].y;
@@ -10929,6 +10941,11 @@ if (document.readyState === 'loading') {
     if (m.pc && m.pc !== g.playerCountryId) { g.__mergedAt = Date.now(); dipSwitch(g, m.pc); }
     if (m.rq) dipShow(m.rq);
     var tr = m.tr || [], owned = false, lost = false;
+    if (first) {
+      // 내 기기에서 미리 만든 시작 땅은 호스트 세상이 오면 지워요. 호스트 땅은 조각으로 나눠 와서, 아직 안 온 곳이 내 땅으로 남지 않게 해요 (12-23)
+      var inK = new Set(); for (var k0 = 0; k0 + 6 < tr.length; k0 += 7) inK.add(tr[k0]);
+      for (var k1 = 0; k1 < T.length; k1++) if (T[k1].owner === me && !inK.has(k1)) { T[k1].owner = 'neutral'; T[k1].isCapital = false; }
+    }
     if (m.ak) { var trSet = new Set(); for (var z = 0; z + 6 < tr.length; z += 7) trSet.add(tr[z]); onAck(g, m.ak, trSet); }
     for (var i = 0; i + 6 < tr.length; i += 7) {
       var t = T[tr[i]]; if (!t) continue;
@@ -12109,6 +12126,8 @@ if (document.readyState === 'loading') {
   function watchWorld(g) {
     var me = g.playerCountryId, ts = g.territories, owners = SB.owners;
     var lost = {}, won = 0, wonFrom = {};
+    // 같이 하기에서 호스트 세상을 기다리는 동안은 내 기기 땅과 비교하지 않아요 (잘못된 '빼앗겼어요' 막기)
+    if (g.__mpWait) { SB.owners = null; return; }
     if (!owners || owners.length !== ts.length) { SB.owners = ts.map(function (t) { return t.owner; }); return; }
     for (var i = 0; i < ts.length; i++) {
       var o = owners[i], n = ts[i].owner;
