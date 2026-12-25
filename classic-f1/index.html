@@ -186,7 +186,8 @@ body.touch #delta{bottom:auto;top:180px}
   <button class="pedal" id="tA">가속</button>
 </div>
 
-<div id="loading" class="screen"><div class="poster small"><div class="kicker">Grand Prix · 1969</div><h2>클래식 F1</h2></div></div>
+<div id="loading" class="screen"><div class="poster small"><div class="kicker">Grand Prix · 1969</div><h2>클래식 F1</h2><p id="bootErr" style="display:none;max-width:320px;margin:12px auto 0;font-size:14px;line-height:1.5"></p></div></div>
+<script>(function(){function show(m){var l=document.getElementById("loading"),e=document.getElementById("bootErr");if(!l||!e||l.classList.contains("hidden"))return;e.style.display="block";e.textContent=/WebGL/i.test(m)?"이 브라우저에서는 3D 화면을 켤 수 없어요. 크롬이나 사파리 최신 버전에서 열어 주세요.":"게임을 여는 중에 문제가 생겼어요: "+m;}window.addEventListener("error",function(ev){show(String(ev.message||ev.error||"알 수 없는 오류"));});window.addEventListener("unhandledrejection",function(ev){show(String(ev.reason&&ev.reason.message||ev.reason));});})();</script>
 
 <div id="menu" class="screen hidden">
   <div class="poster">
